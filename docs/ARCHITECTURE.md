@@ -212,6 +212,7 @@ Network mode: `POST /api/auth/login {password}` sets an HttpOnly SameSite=Strict
 Off by default; password from an environment variable; refuses to start on the network without one. Lives in
 `security.py`: every `/api` route except health and auth needs a session, and the host check must admit this machine's
 LAN names.
+Open without a session: `/`, `/static`, `/api/health`, `/api/auth/*`. Everything else is refused by default.
 
 ## File ownership (Phase 2)
 

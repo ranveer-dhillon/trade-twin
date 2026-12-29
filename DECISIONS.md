@@ -180,3 +180,10 @@ Newest milestone last. Terms were checked 2026-12-29.
   short is refused, because SQLite's own check can miss it. A backup without prices keeps the downloaded prices.
 - A daily copy without prices is kept in `data/backups`, last seven. Backups are not encrypted.
 - Search asks Yahoo only when the typed text is not a full ticker in the local lists.
+
+## Home network mode
+- Off unless SWINGDESK_NETWORK=1 with a password of 10 or more characters that is not obviously weak.
+- Every device signs in, including the computer itself, so a local proxy cannot make a stranger look local.
+- Sessions: random token, only its SHA-256 stored; 30 days, 7 idle; a password change ends them.
+- Plain http, no certificate. Private address ranges only; X-Forwarded-For is ignored.
+- Validation errors never repeat what was sent.

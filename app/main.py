@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -54,6 +55,13 @@ def create_app(data_dir=config.DATA_DIR, providers=None, now=None, statements=No
         if isinstance(e, NotFound):
             return JSONResponse({"detail": str(e)}, 404)
         return JSONResponse({"detail": f"Data unavailable: {e}"}, 503)
+
+    @app.exception_handler(RequestValidationError)
+    def invalid(_, e: RequestValidationError):
+        # Without the rejected input: it can be private, and text that is not valid Unicode cannot be sent back.
+        clean = lambda v: v.encode("utf-8", "replace").decode() if isinstance(v, str) else v
+        return JSONResponse({"detail": [{"type": x["type"], "loc": [clean(v) for v in x["loc"]], "msg": clean(x["msg"])}
+                                        for x in e.errors()]}, 422)
 
     @app.exception_handler(Exception)
     def unexpected(_, e: Exception):

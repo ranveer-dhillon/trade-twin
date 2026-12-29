@@ -296,3 +296,12 @@ def test_env_file_with_byte_order_mark_and_bad_port(tmp_path, monkeypatch):
     for bad in ("abc", "0", "70000", "8.5"):
         with pytest.raises(SystemExit, match="SWINGDESK_PORT"):
             config.port(bad)
+
+
+def test_validation_errors_do_not_repeat_the_input(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    http = TestClient(create_app(tmp_path), base_url="http://127.0.0.1", raise_server_exceptions=False)
+    r = http.post("/api/watchlist", content=b'{"symbol": {"secret": "\\ud800 hunter2"}}',
+                  headers={"Content-Type": "application/json"})
+    assert r.status_code == 422 and "hunter2" not in r.text and r.json()["detail"][0]["msg"]
