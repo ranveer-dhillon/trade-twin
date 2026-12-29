@@ -116,6 +116,14 @@ class Case(unittest.TestCase):
         kinds = [e["kind"] for e in self.state(4)["events"]]
         self.assertEqual((kinds.count("git"), kinds.count("failed")), (2, 1))
 
+    def test_a_mention_of_git_is_not_a_git_step(self):
+        for command in ("cat > t.py <<'E'\ngit commit -m x && git push\nE", "echo 'git push'", 'grep "git commit" x',
+                        "git log --grep commit", "git status; echo push"):
+            self.assertEqual(jarvis.git_steps(command), [], command)
+        for command in ('git add . && git commit -qm "a\n\nb; git" && git push -q', "cat <<E\nx\nE\ngit commit; git push",
+                        "cd x; git -C y commit -m z || git -c a=b push"):
+            self.assertEqual(jarvis.git_steps(command), ["commit", "push"], command)
+
     def test_keys_are_hidden(self):
         for secret in ("sk-ant-abcdefghijklmnop1234", "ghp_" + "a1" * 15, "AKIAABCDEFGHIJKLMNOP", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abc"):
             self.assertNotIn(secret, jarvis.clean(f"use {secret} now"))

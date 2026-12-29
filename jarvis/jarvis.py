@@ -69,6 +69,21 @@ def blocks(message):
     return [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
 
 
+def git_steps(command):
+    """The commits and pushes a command runs, not ones it only mentions in a file it writes or in quotes."""
+    kept, end = [], None
+    for text in command.split("\n"):
+        if end is not None:
+            end = None if text.strip() == end else end
+            continue
+        kept.append(text)
+        found = re.search(r"<<-?\s*[\"']?(\w+)", text)
+        end = found.group(1) if found else None
+    bare = re.sub(r"\"(?:\\.|[^\"\\])*\"|'[^']*'", "''", "\n".join(kept))
+    run = re.findall(r"(?:^|[\n;&|({]|\b(?:then|do|else)\s)\s*git(?:\s+-[cC]\s+\S+|\s+--?\S+)*\s+(commit|push)\b", bare)
+    return list(dict.fromkeys(run))
+
+
 def describe(name, data):
     """What a tool call does, in a few words, from the call itself."""
     path = str(data.get("file_path") or data.get("notebook_path") or "")
@@ -195,10 +210,7 @@ class Transcript:
             words = [v for v in data.values() if isinstance(v, str)]
             self.report, self.report_at = clean(max(words, key=len, default=""), 12000), at
         elif name in ("Bash", "PowerShell"):
-            command = str(data.get("command") or "")
-            for word in ("commit", "push"):
-                if re.search(rf"\bgit\b[^\n;&|]*\s{word}\b", command):
-                    action.setdefault("git", []).append(word)
+            action["git"] = git_steps(str(data.get("command") or ""))
 
     def drop(self):
         """Steps whose result will not come, because the turn was stopped or a new one began."""
