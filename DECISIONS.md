@@ -211,3 +211,7 @@ Newest milestone last. Terms were checked 2026-12-29.
 - CSV exports round computed money to 2 and R to 3 decimals. Recorded prices and quantities keep 6, so importing an export
   again still recognises the same trades.
 - An index cannot be planned. The warning for a position over 25% of the account is one rule for plans and heat.
+- Market breadth needs 100 downloaded stocks before it counts towards the market regime. With one rule not checked the
+  label uses the other four; with fewer than four there is no label.
+- Chart history: one Back entry per ticker picked by search or tab. Stepping through a list replaces it.
+- On a phone, swiping the heading or the figures line changes ticker. Dragging the chart itself pans it.

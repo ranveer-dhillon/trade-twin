@@ -13,6 +13,7 @@ export const styles = true;
 const SHOWN = 6;
 const symbolCell = (r) => [el("b", r.symbol), el("small", r.name ?? "")];
 const more = (text, to) => { const a = link(text, to); a.className = "more"; return a; };
+const toData = (ctx) => more("Download all lists on the Data page", ctx.href("data"));
 const muted = (text) => el("p", text, { className: "muted small" });
 const exchangeTime = (at, zone) => new Date(at).toLocaleString("en-CA", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: zone, timeZoneName: "short" });
 const marketText = (m) => `${m.name} ${m.open ? "open, closes" : "closed, opens"} ${exchangeTime(m.changes_at, m.zone)} (${when(m.changes_at)} here)`;
@@ -42,7 +43,8 @@ const strip = (items) => { const box = el("div", "", { className: "stats" }); bo
 function regimeView(r, breadth) {
   const box = el("div", "", { className: "regime" });
   const head = el("p", "");
-  head.append(el("b", r.label), ` ${r.passed} of ${r.of} rules hold.`);
+  head.append(el("b", r.label), r.checked === r.of ? ` ${r.passed} of ${r.of} rules hold.`
+    : ` ${r.passed} of the ${r.checked} checked rules hold. ${r.checked} of ${r.of} checked; ${r.missing}.`);
   if (r.stale) head.append(" ", statusBadge("stale", "Uses old data"));
   const ul = el("ul", "", { className: "rules" });
   ul.append(...r.rules.map((x) => {
@@ -78,7 +80,7 @@ function setupViews(setups, ctx) {
 function overview(h, ctx) {
   const d = h.data, current = d.downloaded - d.stale;
   const status = el("p", `Checked ${current} of ${d.universe} stocks with current prices. `, { className: "muted small" });
-  if (current < d.universe) status.append(link("Download latest data", ctx.href("screener")));
+  if (current && current < d.universe) status.append(toData(ctx));
   const watch = h.watchlist.length ? dataTable({
     label: "Watchlist", rows: h.watchlist, href: (r) => ctx.href("chart", r.symbol),
     columns: [
@@ -100,7 +102,8 @@ function overview(h, ctx) {
       { key: "price", label: "Price", numeric: true, priority: 1, cell: (t) => price(t.price) },
       { key: "shares", label: "Shares", numeric: true, cell: (t) => String(t.shares) }],
   });
-  const setups = current ? setupViews(h.setups, ctx) : [emptyState("Setups appear once prices are downloaded and current.")];
+  const setups = current ? setupViews(h.setups, ctx)
+    : [emptyState("Setups appear once prices are downloaded and current.", { action: toData(ctx) })];
   const cols = el("div", "", { className: "home-cols" });
   const left = el("div"), right = el("div");
   left.append(section("Setups at the last close", {}, status, ...setups, muted("Candidates to research, not recommendations.")));
@@ -116,7 +119,7 @@ function overview(h, ctx) {
       columns: [{ key: "sector", label: "Sector", cell: (r) => el("b", r.sector) },
         { key: "change_1d", label: "1 day", numeric: true, priority: 1, value: (r) => r.change_1d, cell: (r) => change(r.change_1d, { digits: 1 }) },
         { key: "change_20d", label: "20 days", numeric: true, priority: 1, value: (r) => r.change_20d, cell: (r) => change(r.change_20d, { digits: 1 }) }],
-    }) : muted("No downloaded stocks."));
+    }) : emptyState("No downloaded stocks.", { action: toData(ctx) }));
     sectors.append(part);
   }
   cols.append(left, right);
@@ -185,6 +188,10 @@ export function mount(root, params, ctx) {
   const box = $("brief");
   const showBrief = button("Morning brief", { icon: "file", onClick: open });
   $("head").append(pageHeader("Home", { actions: showBrief }));
+  // Paper cannot be opened, so the brief prints its folded rules.
+  let folded = [];
+  addEventListener("beforeprint", () => { folded = [...root.querySelectorAll("#brief details:not([open])")]; folded.forEach((d) => d.open = true); }, { signal: ctx.signal });
+  addEventListener("afterprint", () => folded.forEach((d) => d.open = false), { signal: ctx.signal });
   $("home-search").onsubmit = (e) => { e.preventDefault(); ctx.navigate("chart", $("home-ticker").value.trim()); };
 
   async function open() {

@@ -66,7 +66,9 @@ export async function mount(root, params, ctx) {
     const holder = root.querySelector(".compare-holder");
     if (!holder || !data?.series.length) return;
     const LC = window.LightweightCharts;
-    chart = LC.createChart(holder, { ...chartTheme(), localization: { priceFormatter: (v) => `${num(v, 1)}%` } });
+    const theme = chartTheme();
+    // Pinned to the first date, so its label is moved inside the edge and not cut.
+    chart = LC.createChart(holder, { ...theme, timeScale: { ...theme.timeScale, fixLeftEdge: true }, localization: { priceFormatter: (v) => `${num(v, 1)}%` } });
     data.series.forEach((s, i) => {
       const line = chart.addSeries(LC.LineSeries, { color: css(color(s.symbol)), lineWidth: 2, title: narrow() ? "" : s.symbol, priceLineVisible: false });
       line.setData(s.points.map((p) => ({ time: p.time, value: p.pct })));
@@ -85,7 +87,7 @@ export async function mount(root, params, ctx) {
     const holder = el("div", "", { className: "chart-box compare-holder" });
     holder.setAttribute("role", "img");
     holder.setAttribute("aria-label", "Percent change of each ticker. The table below has the returns.");
-    const currencies = [...new Set(data.series.map((s) => s.currency))];
+    const currencies = [...new Set(data.series.map((s) => s.currency).filter(Boolean))];
     const note = el("p", `Percent change in closing price since ${week ? "the week of " : ""}${data.base_date}, the first ${week ? "week" : "date"} they all have. Dividends are not included.`
       + (currencies.length > 1 ? ` Each line is in its own listing currency (${currencies.join(", ")}); exchange rate moves are not included.` : ""), { className: "muted small" });
     const table = dataTable({

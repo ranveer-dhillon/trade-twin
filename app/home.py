@@ -15,6 +15,7 @@ MACRO = [("^TNX", "US 10-year yield", "%"), ("^IRX", "US 13-week bill yield", "%
          ("CL=F", "Crude oil, WTI (USD)", "price"), ("CAD=X", "USD/CAD", "price")]
 ZONES = {"XNYS": "America/New_York", "XTSE": "America/Toronto"}
 CALM_VIX = 20
+MIN_BREADTH = 100  # downloaded stocks needed before they say anything about the market
 SPLIT_REASON = "A stock split needs review before this can be valued"
 SHOWN_SETUPS = 6
 
@@ -33,6 +34,8 @@ def quote(row, symbol, label, unit="price"):
 
 def fresh_or_all(rows):
     """Current rows when most are current, else everything, flagged stale."""
+    if not rows:
+        return [], False  # nothing downloaded is missing, not old
     fresh = [r for r in rows if r["status"] != "stale"]
     if rows and len(fresh) >= len(rows) / 2:
         return fresh, False
@@ -70,38 +73,49 @@ def sector_moves(rows):
 
 def regime(spx, tsx, vix, width):
     """A simple label from fixed rules; each rule is shown with its figures."""
-    def rule(label, value, ok, detail):
-        return {"label": label, "ok": ok if value is not None else None,
-                "detail": detail if value is not None else "Not downloaded"}
+    missing = {}  # what could not be judged, and why
 
-    def index(row, key, label):
+    def rule(label, value, ok, detail, needs, row):
+        if value is None:
+            missing[needs] = "has too little history" if row else "not downloaded"
+        return {"label": label, "ok": ok if value is not None else None,
+                "detail": detail if value is not None else "Not checked: " + missing[needs]}
+
+    def index(row, key, label, needs):
         have = row and row.get(key) is not None
         return rule(label, row[key] if have else None, have and row["close"] > row[key],
-                    have and f"{row['close']:,.2f} against {row[key]:,.2f}")
+                    have and f"{row['close']:,.2f} against {row[key]:,.2f}", needs, row)
 
     cross = spx and spx.get("sma50") is not None and spx.get("sma200") is not None
-    above = width and width.get("above_sma50")
+    enough = bool(width and width["count_sma50"] >= MIN_BREADTH)
+    above = width["above_sma50"] if enough else None
     rules = [
-        index(spx, "sma200", "S&P 500 above its 200-day average"),
+        index(spx, "sma200", "S&P 500 above its 200-day average", "S&P 500"),
         rule("S&P 500 50-day average above its 200-day", spx["sma50"] if cross else None,
-             cross and spx["sma50"] > spx["sma200"], cross and f"{spx['sma50']:,.2f} against {spx['sma200']:,.2f}"),
-        index(tsx, "sma200", "S&P/TSX above its 200-day average"),
+             cross and spx["sma50"] > spx["sma200"], cross and f"{spx['sma50']:,.2f} against {spx['sma200']:,.2f}",
+             "S&P 500", spx),
+        index(tsx, "sma200", "S&P/TSX above its 200-day average", "S&P/TSX"),
         rule("Most downloaded stocks above their 50-day average", above, above is not None and above > 50,
-             above is not None and f"{above}% of {width['count_sma50']}"),
+             above is not None and f"{above}% of {width['count_sma50']}", "breadth", None),
         rule(f"VIX below {CALM_VIX}", vix and vix["close"], vix and vix["close"] < CALM_VIX,
-             vix and f"{vix['close']:.2f}"),
+             vix and f"{vix['close']:.2f}", "VIX", vix),
     ]
+    if not enough and width and width["count_sma50"]:
+        missing["breadth"] = f"needs {MIN_BREADTH} downloaded stocks, has {width['count_sma50']}"
+        rules[3]["detail"] = "Not checked: " + missing["breadth"]
     known = [r for r in rules if r["ok"] is not None]
     passed = sum(bool(r["ok"]) for r in known)
-    if len(known) < 3:
+    if len(known) < 4:
         label = "Not enough data"
     else:
         label = "Risk on" if passed >= 0.8 * len(known) else "Defensive" if passed < 0.4 * len(known) else "Mixed"
     for r in rules:
         r["ok"] = None if r["ok"] is None else bool(r["ok"])
     stale = any(r and r.get("status") == "stale" for r in (spx, tsx, vix)) or bool(width and width.get("stale"))
-    return {"label": label, "passed": passed, "of": len(known), "stale": stale, "rules": rules,
+    return {"label": label, "passed": passed, "checked": len(known), "of": len(rules), "stale": stale, "rules": rules,
+            "missing": "; ".join(f"{name} {why}" for name, why in missing.items()),
             "how": "Risk on: at least 4 of 5 rules hold. Defensive: fewer than 2 of 5. Otherwise mixed. "
+                   "With one rule not checked, the same shares apply to the other four; with fewer than four, no label. "
                    "A description of current conditions, not a forecast."}
 
 
@@ -162,6 +176,7 @@ def summary(research):
         trades = [dict(r) for r in con.execute("SELECT * FROM executions ORDER BY date DESC, id DESC LIMIT 5")]
     setups = m.setups()
     watch = [m.rows.get(s) or {"symbol": s} for s in m.watched]
+    watch = [r | {"currency": None} if r["symbol"].startswith("^") else r for r in watch]  # indexes are points
     return {"markets": markets(m.now), "data": m.data_state(), "indexes": m.indexes(), "regime": m.regime(),
             "breadth": m.breadth(), "macro": m.macro(), "sectors": sector_moves(m.stocks), "setups": setups, "watchlist": watch[:8], "watchlist_total": len(watch),
             "trades": trades}
@@ -184,7 +199,7 @@ def attention(position, row, plan, earnings, holding_end, split=False):
     # Before a split is reviewed, the recorded cost, stop and targets are in old share units: compare none of them.
     stop = plan and plan.get("stop")
     if split:
-        out.append(f"{SPLIT_REASON}. Open Plans, Portfolio.")
+        out.append(f"{SPLIT_REASON}. Open Plans, Open positions and heat.")
     elif not stop:
         out.append("No plan with a stop is linked to this position.")
     elif close <= stop:
@@ -243,7 +258,7 @@ def brief(research, settings):
     gaps = []
     data = m.data_state()
     if not data["downloaded"]:
-        gaps.append("No stock prices are downloaded. Run a download on the Screener page.")
+        gaps.append("No stock prices are downloaded. Open the Data page and choose Download all lists.")
     elif data["stale"]:
         gaps.append(f"{data['stale']} of {data['downloaded']} downloaded tickers have old prices.")
     if data["downloaded"] < data["universe"]:
@@ -267,7 +282,7 @@ def brief(research, settings):
                      key=lambda e: e["date"])
     unknown = [s for s, e in earnings.items() if not e or not e["next"]]
     if unknown:
-        gaps.append(f"No results date for {len(unknown)} of your {len(watchlist)} tickers: {', '.join(unknown[:8])}"
+        gaps.append(f"No results date for {len(unknown)} of your {len(watchlist)} ticker{'s' if len(watchlist) != 1 else ''}: {', '.join(unknown[:8])}"
                     f"{' and more' if len(unknown) > 8 else ''}.")
 
     events = company.in_range(company.cached_market_events(db) + company.ticker_events(research.data, watchlist),

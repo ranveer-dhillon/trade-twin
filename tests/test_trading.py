@@ -466,3 +466,8 @@ def test_import_refuses_a_file_that_is_not_text(env, data):
     # UTF-16 text has NUL bytes too and is still read
     text = "Date,Action,Symbol,Quantity,Price,Currency\n2026-12-01,Buy,AAPL,1,100,USD\n".encode("utf-16")
     assert importing(env, text, commit=False)["counts"]["new"] == 1
+
+
+def test_an_index_cannot_be_traded(env):
+    r = env.http.post("/api/executions", json={"symbol": "^GSPC", "date": "2026-12-21", "side": "entry", "price": 1, "shares": 1})
+    assert r.status_code == 422 and "is an index" in r.json()["detail"]

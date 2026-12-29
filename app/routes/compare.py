@@ -56,7 +56,8 @@ def router(ctx):
             if tf == "1w":
                 bars = bars_mod.weekly(bars, symbol, meta["fetched_at"])
             closes[symbol] = {week_of(d) if tf == "1w" else d: float(c) for d, c in zip(bars.index, bars.close)}
-            info[symbol] = {"symbol": symbol, "name": meta["name"], "currency": meta["currency"],
+            info[symbol] = {"symbol": symbol, "name": meta["name"], 
+                            "currency": None if symbol.startswith("^") else meta["currency"],
                             "status": meta["status"], "warning": meta["warning"], "last_bar": meta["last_bar"],
                             "fetched_at": meta["fetched_at"], "provider": meta["provider"]}
         base, points = normalise(closes, MONTHS[range])

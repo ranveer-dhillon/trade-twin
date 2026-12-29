@@ -193,6 +193,13 @@ def test_compare_endpoint(env):
     assert env.http.get("/api/compare?symbols=A&range=1D").status_code == 422
 
 
+def test_an_index_has_no_currency(env):
+    assert env.http.get("/api/chart/^GSPC").json()["meta"]["currency"] is None
+    assert env.http.get("/api/chart/AAPL").json()["meta"]["currency"]
+    series = env.http.get("/api/compare?symbols=^GSPC,AAPL").json()["series"]
+    assert series[0]["currency"] is None and series[1]["currency"]
+
+
 # -- levels and ui state
 def test_levels(env):
     url = "/api/levels/AAPL"

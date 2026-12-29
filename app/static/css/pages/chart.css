@@ -18,12 +18,20 @@
 .full-chart > .chart-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .full-chart .price-holder { flex: 1; min-height: 0; height: auto !important; }
 @media (max-width: 760px) {
-  #controls > .picker { flex: 1 0 100%; max-width: none; }
-  #controls > .ranges { flex: 1 0 100%; display: flex; order: 1; }
-  /* The chart comes before the buttons and source lines, so it is on screen without scrolling. */
-  #chart-body { display: flex; flex-direction: column; }
-  #chart-body > * { order: 2; }
-  #chart-body > #swipe, #chart-body > #chart-wrap, #chart-body > #inactive { order: 1; }
+  /* Only the ticker box and the price sit above the chart; the other controls follow it. */
+  #page-chart, #chart-body, #controls, #swipe { display: flex; flex-direction: column; min-width: 0; }
+  #chart-body, #controls, #swipe { display: contents; }
+  #page-chart > *, #chart-body > * { order: 8; min-width: 0; }
+  #page-chart > #tabbar { order: 1; }
+  #controls > .picker { order: 2; flex: none; max-width: none; margin-top: var(--s2); }
+  #chart-msg, #chart-state { order: 3; }
+  .quote-head { order: 4; touch-action: pan-y pinch-zoom; }
+  #chart-body > #inactive { order: 4; }
+  #chart-body > #chart-wrap { order: 5; display: flex; flex-direction: column; }
+  .chart-wrap .legend { order: 1; margin-top: var(--s1); }
+  #controls > .ranges { order: 6; display: flex; margin-top: var(--s2); }
+  #controls > :is(.seg, button) { order: 7; align-self: flex-start; margin-top: var(--s2); }
+  .stepper { order: 7; touch-action: pan-y pinch-zoom; }
   .ranges > .seg { flex: 1; }
   .ranges .seg > button { flex: 1; }
   .legend { min-height: 5.8em; }

@@ -19,6 +19,8 @@ def router(ctx):
             bars = bars_mod.weekly(bars, symbol, meta["fetched_at"])
         full = indicators.add_all(bars).round(4)
         full = full.astype(object).where(full.notna(), None)
+        if symbol.startswith("^"):
+            meta = {**meta, "currency": None}  # an index is points, not money
         return {"meta": {**meta, "timeframe": tf, "tradingview_url": tradingview_url(symbol, meta["exchange"])},
                 "bars": [{"time": t, **row} for t, row in zip(full.index, full.to_dict("records"))],
                 "executions": list_executions(ctx.db, symbol)}

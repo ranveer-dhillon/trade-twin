@@ -103,7 +103,19 @@ function mark() {
   rest.some((i) => i.name === name) ? moreButton.setAttribute("aria-current", "page") : moreButton.removeAttribute("aria-current");
 }
 
-bus.on("unauthorized", () => navigate("login"));
+// Mid-use, sign in over the page so that nothing typed is lost.
+bus.on("unauthorized", (e) => {
+  if (e?.midUse && current() !== "login" && pages.has("login")) pages.get("login").signInAgain();
+  else navigate("login");
+});
+// Sign out is listed only with a password, which is learnt without holding up the first paint.
+pages.get("login")?.required.then((yes) => {
+  if (!yes) return;
+  const item = { name: "login", label: "Sign out", group: "System", icon: "external" };
+  rest.push(item);
+  [...document.querySelectorAll("#nav .navgroup")].find((g) => g.firstChild.textContent === item.group)?.append(navLink(item, current()));
+  if (!moreButton.isConnected) bottom.append(moreButton);
+});
 for (const [name, ext] of extensions) {
   try { ext.start({ api, bus, navigate, href, pages }); } catch (e) { console.error(name, e); }
 }

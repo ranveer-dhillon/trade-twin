@@ -73,7 +73,7 @@ export function mount(root, params, ctx) {
     if (c.no_earnings_date.length) {
       const d = el("details"), ul = el("ul", "", { className: "plain" });
       ul.append(...c.no_earnings_date.map((n) => el("li", `${n.symbol}: ${n.reason}`)));
-      d.append(el("summary", `No results date for ${c.no_earnings_date.length} tickers`), ul);
+      d.append(el("summary", `No results date for ${c.no_earnings_date.length} ${c.no_earnings_date.length === 1 ? "ticker" : "tickers"}`), ul);
       out.push(d);
     }
     const missing = el("ul", "", { className: "plain" });

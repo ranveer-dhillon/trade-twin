@@ -187,6 +187,8 @@ def router(ctx):
     @api.post("/api/executions", status_code=201)
     def add_execution(e: Execution):
         symbol = symbol_or_422(e.symbol)
+        if symbol.startswith("^"):
+            raise HTTPException(422, f"{symbol} is an index and cannot be bought. Record the fund or stock you traded.")
         new = {"symbol": symbol, "date": e.date.isoformat(), "side": e.side, "price": e.price,
                "shares": e.shares, "fees": e.fees}
         positions.check_symbol(ctx.data, symbol)

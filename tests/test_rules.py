@@ -125,10 +125,12 @@ def test_sector_share_above_the_50_day_average(monkeypatch):
 def test_breadth_counts_closes_above_and_needs_more_than_half():
     row = lambda close: {"close": close, "sma50": 100.0, "sma200": 100.0, "status": "current", "inactive": False,
                          "as_of": "2026-12-28"}
-    width = home.breadth([row(101), row(102), row(103), row(99)])
+    width = home.breadth([row(101), row(102), row(103), row(99)] * 25)
     assert width["above_sma50"] == width["above_sma200"] == 75
-    most = lambda share: home.regime(None, None, None, {"above_sma50": share, "count_sma50": 10})["rules"][3]["ok"]
+    most = lambda share: home.regime(None, None, None, {"above_sma50": share, "count_sma50": 100})["rules"][3]["ok"]
     assert most(50.0) is False and most(50.1) is True
+    few = home.regime(None, None, None, {"above_sma50": 100.0, "count_sma50": 99})
+    assert few["rules"][3]["ok"] is None and "needs 100 downloaded stocks, has 99" in few["missing"]
 
 
 def test_setups_are_ordered_by_value_traded_in_cad():

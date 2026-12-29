@@ -1,6 +1,6 @@
 .login { max-width: 360px; margin: 0 auto; }
-.login form { display: grid; gap: var(--s3); justify-items: stretch; }
-.login form .check { justify-self: start; }
+.signin { display: grid; gap: var(--s3); justify-items: stretch; }
+.signin .check { justify-self: start; }
 body:has(#page-login.signed-out) :is(.rail, .bottomnav, #global-search, #fx, .topbar-end > [aria-label=Search], .topbar-end > [aria-label^=Alerts]) { display: none; }
 body:has(#page-login.signed-out) .topbar .brand { display: flex; }
 body:has(#page-login.signed-out) .shell { margin-left: 0; }

@@ -1,7 +1,7 @@
 // Price chart with tabs, timeframes, levels and indicators. Sections under it are panels (see core/registry.js).
 import { send } from "../core/api.js";
 import { build, el, loadStyle, say } from "../core/dom.js";
-import { compact, num, price, priceDigits } from "../core/format.js";
+import { PROVIDER, compact, num, price, priceDigits } from "../core/format.js";
 import { button, check, dataTable, dialog, errorState, field, fullscreen, inlineConfirm, input, loading, menu,
   notice, section, segmented, select, sourceLine, statusBadge, tabs, toast } from "../core/ui.js";
 import { picker } from "../charts/picker.js";
@@ -59,7 +59,9 @@ export async function mount(root, params, ctx) {
   const save = () => saveState(ctx, "chart", state);
 
   /* ---------- controls ---------- */
-  const form = picker(ctx, { onPick: (s) => load(s) });
+  // A ticker picked by name or tab gets its own history entry, so Back returns to the one before.
+  // Stepping through a list does not: a row of arrow presses would bury the previous page.
+  const form = picker(ctx, { onPick: (s) => load(s, { push: true }) });
   form.classList.add("grow");
   const tfSeg = segmented([{ value: "1d", label: "Daily" }, { value: "1w", label: "Weekly" }], state.tf, (v) => {
     state.tf = v; save();
@@ -83,7 +85,7 @@ export async function mount(root, params, ctx) {
   function drawTabs() {
     const bar = $("tabbar"), had = bar.contains(document.activeElement);
     if (!state.tabs.length) return bar.replaceChildren();
-    const strip = tabs(state.tabs.map((s) => ({ value: s, label: s })), state.active, (s) => load(s), { label: "Open tickers" });
+    const strip = tabs(state.tabs.map((s) => ({ value: s, label: s })), state.active, (s) => load(s, { push: true }), { label: "Open tickers" });
     bar.replaceChildren(strip);
     if (state.tabs.length > 1 && state.active) {
       bar.append(button(`Close the ${state.active} tab`, { icon: "x", iconOnly: true, variant: "quiet", onClick: closeTab }));
@@ -131,13 +133,16 @@ export async function mount(root, params, ctx) {
       button("Next ticker", { icon: "chevron", iconOnly: true, className: "next", disabled: none, onClick: () => step(1) }));
   }
   let touch = null;
-  $("swipe").addEventListener("touchstart", (e) => { touch = e.touches.length === 1 && !e.target.closest("select") ? e.touches[0] : null; }, { passive: true });
-  $("swipe").addEventListener("touchend", (e) => {
+  // Dragging the chart itself pans it, so the heading and the figures line are where a swipe changes ticker.
+  for (const area of [$("swipe"), legend]) {
+  area.addEventListener("touchstart", (e) => { touch = e.touches.length === 1 && !e.target.closest("select") ? e.touches[0] : null; }, { passive: true });
+  area.addEventListener("touchend", (e) => {
     if (!touch) return;
     const dx = e.changedTouches[0].clientX - touch.clientX, dy = e.changedTouches[0].clientY - touch.clientY;
     touch = null;
     if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) step(dx < 0 ? 1 : -1);
   }, { passive: true });
+  }
 
   /* ---------- actions ---------- */
   async function loadLists() {
@@ -166,7 +171,7 @@ export async function mount(root, params, ctx) {
     watch.id = "watch";
     const link = (page, text, to) => ctx.pages.has(page) && button(text, { href: to });
     $("actions").replaceChildren(...[watch, button("Add level", { icon: "plus", onClick: addLevel }),
-      link("plans", "Plan a trade", ctx.href("plans", null, { new: symbol, entry: last })),
+      !symbol.startsWith("^") && link("plans", "Plan a trade", ctx.href("plans", null, { new: symbol, entry: last })),
       link("alerts", "Set alert", ctx.href("alerts", null, { new: symbol, price: last })),
       link("research", "Research", ctx.href("research", symbol)),
       link("replay", "Replay", ctx.href("replay", symbol))].filter(Boolean));
@@ -216,7 +221,7 @@ export async function mount(root, params, ctx) {
   function addLevel() {
     const symbol = current.meta.symbol, last = current.bars.at(-1).close;
     const start = crossPrice ?? last;
-    const value = field(`Price (${current.meta.currency ?? "listing currency"})`, input({ type: "number", step: "any", min: 0, inputMode: "decimal", value: start.toFixed(priceDigits(start)) }),
+    const value = field(`Price (${current.meta.currency ?? (symbol.startsWith("^") ? "points" : "listing currency")})`, input({ type: "number", step: "any", min: 0, inputMode: "decimal", value: start.toFixed(priceDigits(start)) }),
       { hint: crossPrice == null ? "Filled with the last close. Tap or point at the chart first to use that price." : "Filled from where you last pointed on the chart." });
     const kind = field("Kind", select(Object.entries(KIND).map(([v, l]) => ({ value: v, label: l })), "note"));
     const label = field("Label (optional)", input({ maxLength: 40 }));
@@ -249,9 +254,9 @@ export async function mount(root, params, ctx) {
     holder.style.height = (narrow() ? 300 + 75 * panes : Math.max(440, Math.min(720, innerHeight - 300))) + "px";
     drawn = drawPrice(holder, { ...current, levels, show: s, onMove: (bar, p, candles) => {
       if (p.point && p.paneIndex === 0) crossPrice = candles.coordinateToPrice(p.point.y);
-      drawLegend(legend, bar ?? current.bars.at(-1), s, state.tf);
+      drawLegend(legend, bar ?? current.bars.at(-1), s, state.tf, drawn?.trades);
     } });
-    drawLegend(legend, current.bars.at(-1), s, state.tf);
+    drawLegend(legend, current.bars.at(-1), s, state.tf, drawn.trades);
     drawn.setRange(state[rangeKey], state.tf);
   }
 
@@ -297,7 +302,7 @@ export async function mount(root, params, ctx) {
     catch (e) { console.error(name, e); }
   }
 
-  async function load(symbol, { replace = false } = {}) {
+  async function load(symbol, { replace = false, push = false } = {}) {
     const id = ++loadId, tf = state.tf;
     say($("chart-msg"), "");
     $("chart-state").replaceChildren(loading(`Loading ${symbol}`, 2));
@@ -319,7 +324,7 @@ export async function mount(root, params, ctx) {
     $("chart-state").replaceChildren();
     form.input.value = m.symbol;
     localStorage.setItem("symbol", m.symbol);
-    history.replaceState(null, "", ctx.href("chart", m.symbol, tf === "1w" ? { tf } : null));
+    history[push && changed && drawn ? "pushState" : "replaceState"](null, "", ctx.href("chart", m.symbol, tf === "1w" ? { tf } : null));
     remember(m.symbol, replace);
     say($("chart-msg"), m.warning ?? "", !!m.warning);
     $("chart-body").hidden = false;
@@ -329,7 +334,7 @@ export async function mount(root, params, ctx) {
     const delayed = m.session === "pre" ? "Pre-market, bar incomplete" : m.session === "closed" ? "Last bar incomplete" : "Session in progress, may be delayed 15+ min";
     $("badge").replaceChildren(statusBadge(m.status, { current: "Latest close", delayed, stale: `Stale: missing ${m.expected_session} close` }[m.status]));
     $("inactive").replaceChildren(...(m.inactive && !m.warning ? [notice(`No recent trading. ${m.symbol} may be delisted or halted; the last bar is ${m.last_bar}.`)] : []));
-    $("provenance").replaceChildren(sourceLine({ source: `Yahoo Finance via ${m.provider} (unofficial)`, detail: `last bar ${m.last_bar}`, fetched_at: m.fetched_at }));
+    $("provenance").replaceChildren(sourceLine({ source: `${PROVIDER[m.provider] ?? "Yahoo Finance"} (unofficial)`, detail: `last bar ${m.last_bar}`, fetched_at: m.fetched_at }));
     $("note").textContent = `Hollow candle: closed above its open. Prices are adjusted for splits, not dividends.${tf === "1w" ? " Averages, RSI and ATR are worked out on weekly bars." : ""}${tf === "1w" && last.complete === false ? " The newest week is not finished." : ""}`;
     draw(); drawActions(); drawStepper();
     loadLevels(m.symbol); drawEarnings(m.symbol);

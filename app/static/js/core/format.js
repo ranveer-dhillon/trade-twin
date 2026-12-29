@@ -10,4 +10,5 @@ const UNITS = {
   "%": (v) => num(v, 1) + "%", x: (v) => num(v), n: (v) => num(v, 1), price: (v) => num(v, priceDigits(v)), money: compact,
 };
 export const fmt = (v, unit) => v == null ? "N/A" : UNITS[unit](v);
+export const PROVIDER = { yfinance: "Yahoo Finance, yfinance library", yahoo_chart: "Yahoo Finance chart data" };
 export const SETUP = { pullback: "Pullback", breakout: "Breakout" };

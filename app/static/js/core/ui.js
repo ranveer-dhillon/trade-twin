@@ -327,6 +327,8 @@ export function menu(label, items, { icon: glyph = "dots", iconOnly = true, vari
 }
 
 let toasts;
+// An error belongs to the page it happened on.
+addEventListener("hashchange", () => toasts?.querySelectorAll(".toast.error").forEach((t) => t.remove()));
 export function toast(message, { tone = "info", action, seconds = tone === "error" ? 10 : 5 } = {}) {
   if (!toasts?.isConnected) {
     toasts = node("div", "toasts");
@@ -374,7 +376,7 @@ export function dataTable({ columns, rows = [], key = (r) => r.id ?? r.symbol, h
 
   // The header is hidden in list form, so sorting moves to a menu.
   const sortable = cols.filter((c) => c.sortable);
-  const chooser = select([{ value: "", label: "Original order" }, ...sortable.map((c) => ({ value: c.key, label: c.label }))], state?.key ?? "");
+  const chooser = select([{ value: "", label: "Default" }, ...sortable.map((c) => ({ value: c.key, label: c.label }))], state?.key ?? "");
   const flip = button("Reverse order", { icon: "down", iconOnly: true, onClick: () => state && sortBy(cols.find((c) => c.key === state.key)) });
   chooser.onchange = () => sortBy(cols.find((c) => c.key === chooser.value), cols.find((c) => c.key === chooser.value)?.numeric ? -1 : 1);
   const sortRow = node("div", "dt-sort", field("Sort", chooser), flip);
@@ -424,7 +426,7 @@ export function dataTable({ columns, rows = [], key = (r) => r.id ?? r.symbol, h
     });
     chooser.value = state?.key ?? "";
     flip.replaceChildren(icon(state?.dir > 0 ? "up" : "down"));
-    flip.disabled = !state;
+    flip.hidden = !state;
     sortRow.hidden = data.length < 5 || !sortable.length;
     table.hidden = !data.length;
     none.hidden = !!data.length;

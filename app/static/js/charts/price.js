@@ -51,23 +51,41 @@ export function drawPrice(holder, { bars, executions = [], levels = [], show, on
   labels.forEach(([i, text]) => LC.createTextWatermark(chart.panes()[i],
     { horzAlign: "left", vertAlign: "top", lines: [{ text, color: css("--muted"), fontSize: 11 }] }));
 
+  // The list under the chart has the full text; here it is cut so it does not cover the candles.
+  const roomy = holder.clientWidth >= 500, short = (t) => t.length > 24 ? t.slice(0, 23).trimEnd() + "\u2026" : t;
   if (show.levels) {
     const style = { support: LC.LineStyle.Solid, resistance: LC.LineStyle.Dashed, note: LC.LineStyle.Dotted };
     for (const l of levels) {
       candles.createPriceLine({ price: l.price, color: css("--text"), lineWidth: 1, lineStyle: style[l.kind], axisLabelVisible: true,
-        title: l.label ? `${KIND[l.kind]}: ${l.label}` : KIND[l.kind] });
+        title: roomy && l.label ? short(`${KIND[l.kind]}: ${l.label}`) : KIND[l.kind] });
     }
   }
+  const trades = new Map();  // bar date -> the trades drawn on it
   if (show.trades) {
     // A date without a bar (weekend, or inside a week) is drawn on the next bar so it stays visible.
-    const markers = executions.flatMap((e) => {
+    for (const e of executions) {
       const bar = e.date >= bars[0].time && bars.find((b) => b.time >= e.date);
-      if (!bar) return [];
-      const entry = e.side === "entry";
-      return [{ time: bar.time, position: entry ? "belowBar" : "aboveBar", shape: entry ? "arrowUp" : "arrowDown",
-        color: css("--text"), text: `${entry ? "Entry" : "Exit"} ${price(e.price)}` }];
-    }).sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : 0);
-    LC.createSeriesMarkers(candles, markers);
+      if (bar) trades.set(bar.time, [...trades.get(bar.time) ?? [], e]);
+    }
+    const markers = [...trades].sort(([a], [b]) => a < b ? -1 : 1).flatMap(([time, list]) => ["entry", "exit"].flatMap((side) => {
+      const own = list.filter((e) => e.side === side);
+      if (!own.length) return [];
+      const entry = side === "entry";
+      return [{ time, position: entry ? "belowBar" : "aboveBar", shape: entry ? "arrowUp" : "arrowDown", color: css("--text"),
+        text: own.length > 1 ? `${own.length} ${entry ? "entries" : "exits"}` : `${entry ? "Entry" : "Exit"} ${price(own[0].price)}` }];
+    }));
+    const drawn = LC.createSeriesMarkers(candles, markers);
+    // Labels that would run into a newer one are left off; the arrow stays and the legend names the trade.
+    chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+      const taken = {};
+      drawn.setMarkers(markers.toReversed().map((m) => {
+        const x = chart.timeScale().timeToCoordinate(m.time);
+        if (x == null) return m;
+        if (taken[m.position] - x < 80) return { ...m, text: "" };
+        taken[m.position] = x;
+        return m;
+      }).reverse());
+    });
   }
 
   const byTime = new Map(bars.map((b) => [b.time, b]));
@@ -81,10 +99,10 @@ export function drawPrice(holder, { bars, executions = [], levels = [], show, on
     const n = bars.length, count = Math.min(COUNT[tf][range] ?? n, n);
     chart.timeScale().setVisibleLogicalRange({ from: n - count - 0.5, to: n + 2 });
   };
-  return { chart, candles, bars, setRange, panes: pane, remove: () => chart.remove() };
+  return { chart, candles, bars, trades, setRange, panes: pane, remove: () => chart.remove() };
 }
 
-export function drawLegend(box, bar, show, tf) {
+export function drawLegend(box, bar, show, tf, trades) {
   const d = priceDigits(bar.close);
   const item = (label, value, color) => {
     const s = el("span");
@@ -96,5 +114,6 @@ export function drawLegend(box, bar, show, tf) {
   box.replaceChildren(item(when), item("O", num(bar.open, d)), item("H", num(bar.high, d)), item("L", num(bar.low, d)), item("C", num(bar.close, d)),
     ...LINES.filter(([k]) => show[k]).map(([k, l, c]) => item(l, num(bar[k], d), c)),
     ...(show.volume ? [item("Volume", compact(bar.volume)), item("average", compact(bar.vol_avg20), "--cmp-5")] : []),
-    ...(show.rsi ? [item("RSI 14", num(bar.rsi14, 1))] : []), ...(show.atr ? [item("ATR 14", num(bar.atr14, d))] : []));
+    ...(show.rsi ? [item("RSI 14", num(bar.rsi14, 1))] : []), ...(show.atr ? [item("ATR 14", num(bar.atr14, d))] : []),
+    ...(trades?.get(bar.time) ?? []).map((e) => item(e.side === "entry" ? "Entry" : "Exit", price(e.price))));
 }

@@ -4,10 +4,12 @@ import { el, loadStyle } from "./dom.js";
 
 const decode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };  // the server rejects nonsense
 
+const ALIAS = { data: "sources" };  // the menu calls that page Data
+
 export function parse(hash) {
   const [path, search = ""] = hash.replace(/^#/, "").split(/\?(.*)/s);
   const [page, ...rest] = path.split("/");
-  return { page, arg: rest.length && rest.join("/") ? decode(rest.join("/")) : null,
+  return { page: ALIAS[page] ?? page, arg: rest.length && rest.join("/") ? decode(rest.join("/")) : null,
     query: Object.fromEntries(new URLSearchParams(search)) };
 }
 
