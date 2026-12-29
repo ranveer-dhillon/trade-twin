@@ -26,7 +26,7 @@ SOURCES = [
     ("yfinance", "Daily prices (primary)", "Unofficial Yahoo client. Free, no key, no published limit, can break without notice."),
     ("yahoo_chart", "Daily prices (fallback)", "Direct Yahoo endpoint. Helps if the library breaks, not if Yahoo blocks you."),
     ("bank_of_canada", "USD/CAD daily rate", "Official Valet API. Free, no key."),
-    ("sec_edgar", "US ticker search", "Official. Free, max 10 requests/s. Set SEC_USER_AGENT to identify yourself. No TSX-only companies."),
+    ("sec_edgar", "US ticker search", "Official. Free, max 10 requests/s. Needs SEC_USER_AGENT in .env. No TSX-only companies."),
 ]
 PLANNED = [
     ("Watchlist, fundamentals, screener", "Milestone 2"),

@@ -22,7 +22,8 @@ Newest milestone last. Terms were checked 2026-12-29.
   requests for 15 minutes; other failures pause that ticker for 2 minutes.
 - Yahoo's terms could not be confirmed. Treat the data as personal use only and do not redistribute it.
 - **USD/CAD: Bank of Canada Valet.** Official, no key, no cost.
-- **Ticker search: SEC EDGAR.** Official, maximum 10 requests/s, wants a User-Agent with contact details. The app never
+- **Ticker search: SEC EDGAR.** Official, maximum 10 requests/s, wants a User-Agent with contact details
+  (a generic one got HTTP 403 on 2026-12-29). The app never
   sends an email address unless you put one in `.env`.
 - **FRED** needs a free key for its API. Deferred to Milestone 4, where it is first used.
 - Prices are split-adjusted, not dividend-adjusted, to match real trade prices. The fully adjusted
@@ -46,3 +47,10 @@ Newest milestone last. Terms were checked 2026-12-29.
 ## Settings
 - Defaults: CAD, 1% risk, US and TSX, both setups, breakout volume 1.5 × the 20-day average (my choice).
 - Account size has no default. Position sizing must not run on an invented balance.
+
+## Milestone 1 verification (2026-12-29)
+- Live: AAPL, SHOP.TO, RCI-B.TO, ^GSPTSE and USD/CAD loaded. yfinance and the direct endpoint returned identical
+  OHLC and volume on shared dates for AAPL and SHOP.TO.
+- yfinance's default host (query2) was blocked in the build sandbox, so its adapter was checked through Yahoo's query1
+  host. The running app used the fallback there.
+- Not verified live: SEC ticker search, which needs your contact details. It is tested with a fixture only.

@@ -27,8 +27,14 @@ def boc_usdcad():
 
 def sec_tickers():
     """SEC's ticker directory: US-registered companies only, so no TSX-only names."""
-    ua = os.environ.get("SEC_USER_AGENT") or "swingdesk personal research tool"
-    data = _get("https://www.sec.gov/files/company_tickers.json", {"User-Agent": ua})
+    ua = os.environ.get("SEC_USER_AGENT")
+    try:
+        data = _get("https://www.sec.gov/files/company_tickers.json",
+                    {"User-Agent": ua or "swingdesk personal research tool"})
+    except ProviderError as e:
+        if ua or "403" not in str(e):
+            raise
+        raise ProviderError("SEC refused an unidentified client. Set SEC_USER_AGENT in .env (see README)") from e
     try:
         return [[r["ticker"], r["title"]] for r in data.values()]
     except (KeyError, AttributeError) as e:

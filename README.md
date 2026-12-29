@@ -17,9 +17,13 @@ On Windows use `py start.py`. The app opens at http://127.0.0.1:8765 and is reac
 
 ## Optional setup
 
-No API key is needed. To identify yourself to SEC EDGAR (ticker search), as SEC asks automated clients to do,
-copy `.env.example` to `.env` and set `SEC_USER_AGENT`. Without it a generic name is sent, which SEC may refuse;
-typing tickers directly still works. `.env` is ignored by git.
+No API key is needed. Company-name search uses SEC EDGAR, which refuses clients that do not give contact details:
+
+1. Copy `.env.example` to `.env`.
+2. Set `SEC_USER_AGENT` to your name and email address. It is sent only to sec.gov.
+3. Restart the app.
+
+Without this, everything else works and you type tickers directly. `.env` is ignored by git.
 
 ## Tickers
 
