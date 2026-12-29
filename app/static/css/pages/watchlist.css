@@ -1,0 +1,8 @@
+.listbar { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
+.listbar .tabs { flex: 0 1 auto; min-width: 0; }
+.picker { display: flex; gap: var(--s2); min-width: 0; }
+.picker > input { flex: 1; min-width: 0; }
+#watch-add { flex: 0 1 340px; }
+.bulk { display: grid; gap: var(--s3); }
+.bulk ul { margin: var(--s1) 0; }
+@media (max-width: 760px) { #watch-add { flex: 1 0 100%; max-width: none; } }

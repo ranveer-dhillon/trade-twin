@@ -47,6 +47,12 @@ Without this, everything else works and you type tickers directly. `.env` is ign
 The app opens on **Home**: market hours, index closes, setups found at the last close, your watchlist and your latest
 recorded trades. Setups come from data downloaded on the Screener page, so refresh there first.
 
+## Charts and watchlists
+
+- **Watchlist:** several named lists. Paste tickers, or import a CSV with a Symbol or Ticker column. TSX tickers can be
+  written `SHOP.TO` or `TSX:SHOP`, or have an Exchange column.
+- **Chart, Grid, Compare:** daily and weekly, saved price levels, 2 or 4 synced charts, up to 6 tickers compared.
+
 ## Keeping prices current
 
 While the app runs, downloaded tickers refresh by themselves after each close, about 5 minutes for the full list.

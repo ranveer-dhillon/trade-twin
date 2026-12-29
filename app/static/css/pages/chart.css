@@ -1,15 +1,32 @@
-#ticker-form > .grow { flex: 0 0 260px; }
-.quote-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); margin-top: var(--s3); }
+.tabbar { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
+.tabbar .tabs { flex: 0 1 auto; min-width: 0; }
+.picker { display: flex; gap: var(--s2); min-width: 0; }
+.picker > input { flex: 1; min-width: 0; }
+#controls > .picker { flex: 0 1 300px; }
+.quote-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); margin-top: var(--s2); }
 .quote-head .price { font-size: var(--fs-xl); font-weight: 650; }
-.quote-head .end { margin-left: auto; display: flex; flex-wrap: wrap; gap: var(--s2); }
+#swipe { touch-action: pan-y pinch-zoom; }
+.stepper { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s2); min-width: 0; }
+.stepper select { flex: 0 1 200px; min-width: 0; }
+.stepper .prev .icon { rotate: 90deg; }
+.stepper .next .icon { rotate: -90deg; }
+.actions { align-items: center; }
+.chart-wrap { min-width: 0; }
 .legend { display: flex; flex-wrap: wrap; gap: 0 var(--s3); margin: 0 0 var(--s1); font-size: var(--fs-s); min-height: 2.9em; align-content: flex-start; }
-#chart { height: clamp(440px, calc(100dvh - 260px), 720px); }
+.price-holder { height: 520px; }
+.full-chart { display: flex; flex-direction: column; min-height: 0; }
+.full-chart > .chart-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.full-chart .price-holder { flex: 1; min-height: 0; height: auto !important; }
 @media (max-width: 760px) {
-  #ticker-form > .grow { max-width: none; flex: 1 1 0; }
-  #ticker-form > #ranges { flex: 1 0 100%; display: flex; }
-  #ranges > .seg { flex: 1; }
-  #ranges .seg > button { flex: 1; }
-  .legend { min-height: 7.2em; }
-  #chart { height: 62dvh; min-height: 420px; }
+  #controls > .picker { flex: 1 0 100%; max-width: none; }
+  #controls > .ranges { flex: 1 0 100%; display: flex; order: 1; }
+  /* The chart comes before the buttons and source lines, so it is on screen without scrolling. */
+  #chart-body { display: flex; flex-direction: column; }
+  #chart-body > * { order: 2; }
+  #chart-body > #swipe, #chart-body > #chart-wrap, #chart-body > #inactive { order: 1; }
+  .ranges > .seg { flex: 1; }
+  .ranges .seg > button { flex: 1; }
+  .legend { min-height: 5.8em; }
+  .full-chart .legend { min-height: 0; }
 }
 #watch[aria-pressed=true] .icon { fill: currentColor; }

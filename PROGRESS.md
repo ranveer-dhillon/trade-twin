@@ -12,11 +12,11 @@ For whoever picks this up next. Decisions are in `DECISIONS.md`, contracts in `d
 | 1b | Architecture: data models, API contracts, file ownership | Done |
 | 1c | Design tokens and core components | Done |
 | 2 | Data | Done |
-| 2 | Multi-ticker and charts | In progress |
+| 2 | Multi-ticker and charts | Done |
 | 2 | Scanner | Not started |
 | 2 | Trading workflow | In progress |
 | 2 | Research | In progress |
-| 2 | Backtester and replay | Not started |
+| 2 | Backtester and replay | In progress |
 | 2 | Usability | Not started |
 | 2 | Home network mode | Not started |
 | 3 | QA: every flow, screenshots at 390 and 1440 px in both themes | Not started |
@@ -25,6 +25,10 @@ For whoever picks this up next. Decisions are in `DECISIONS.md`, contracts in `d
 
 ## Earlier work
 Milestones 1 (data and charts) and 2 (watchlist, fundamentals, screener) and a home page are built and tested.
+
+## For the QA and fix pass
+- Chart: entry and exit labels overlap when trades are close together.
+- Chart on a phone: about half the screen is controls before the chart starts.
 
 ## Queued after the upgrade: agent monitor
 Requested 2026-12-29, in the user's words: "Once this is done, create a "Jarvis" from iron man type interface program where

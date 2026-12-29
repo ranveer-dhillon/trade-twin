@@ -121,3 +121,11 @@ Newest milestone last. Terms were checked 2026-12-29.
 - CAD results use the Bank of Canada rate of each trade date (at most 5 days earlier), otherwise N/A.
 - Trades are now checked: the ticker must exist, price, shares, fees and date must be plausible, and an exit cannot
   exceed the shares held on its date. Record the entry before the exit.
+
+# Platform upgrade
+## Charts and watchlists
+- Compare shows price change in each listing currency from the first shared date (weekly: matched by week). Dividends
+  and exchange rates are left out.
+- Stepping through a watchlist reuses the open tab. Opening a ticker adds one, up to 8.
+- Unknown tickers in a bulk add are looked up one at a time, with progress.
+- Phones keep their own chart range, 3 months by default.

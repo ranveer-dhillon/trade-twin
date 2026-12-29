@@ -1,0 +1,10 @@
+.picker { display: flex; gap: var(--s2); min-width: 0; }
+.picker > input { flex: 1; min-width: 0; }
+#compare-add { flex: 0 1 300px; }
+.compare-holder { height: clamp(320px, calc(100dvh - 340px), 620px); }
+.swatch { display: inline-block; width: 12px; height: 3px; margin-right: var(--s2); vertical-align: middle; }
+.chip > .swatch { margin-right: 0; }
+@media (max-width: 760px) {
+  #compare-add { flex: 1 0 100%; max-width: none; }
+  .compare-holder { height: 360px; }
+}

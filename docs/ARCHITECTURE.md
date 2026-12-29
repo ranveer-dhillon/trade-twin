@@ -146,8 +146,9 @@ Watchlists, tabs, compare, levels, chart
 |---|---|---|
 | GET `/api/watchlists` | | `[{id,name,position,items:[{symbol,note,position,added_at}]}]` |
 | POST `/api/watchlists`; PATCH/DELETE `/api/watchlists/{id}` | `{name?, position?}` | `{id}` / 204; 409 duplicate name |
-| POST `/api/watchlists/{id}/items` | `{symbols:[sym]}` or `{csv}` (max 500) | `{added:[sym], existing:[sym], rejected:[{input,reason}]}` |
-| PATCH/DELETE `/api/watchlists/{id}/items/{sym}` | `{note?, position?}` | 204 |
+| POST `/api/watchlists/{id}/items` | `{symbols:[sym]}` or `{csv}` (max 500) | `{added:[sym], existing:[sym], rejected:[{input,reason}], unchecked:[sym]}`; request takes `check?`, at most 20 lookups each |
+| PATCH/DELETE `/api/watchlists/{id}/items/{sym}` | `{note?, position?, move_to?, copy_to?}` | 204 |
+| GET `/api/watchlists/{id}/rows` | | `[Row]`, cached only |
 | GET/PUT `/api/ui/{key}` | `{value: json}` (≤64 KB) | `{key, value?, updated_at?}` |
 | GET `/api/chart/{sym}` | `tf=1d\|1w` (default 1d) | as present; weekly bars add `sessions, complete`; indicators computed on the weekly series |
 | GET `/api/compare` | `symbols` (1-6), `range=3M\|6M\|1Y\|2Y\|All`, `tf` | `{base_date, series:[{symbol,currency,status,warning?,points:[{time,pct}]}], failed:[{symbol,reason}]}`; pct from the first date common to all, listing currency |
