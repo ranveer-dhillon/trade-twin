@@ -159,3 +159,15 @@ Newest milestone last. Terms were checked 2026-12-29.
 - Net margin needs profit and revenue for the same twelve months, otherwise it is N/A.
 - Market regime is five fixed rules, shown with their figures. It describes conditions and does not forecast.
 - News and events are kept in `kv_cache`. The `news_items` and `calendar_events` tables are unused.
+
+## Backtester and replay
+- One market and currency per run. A signal at the close fills at the next open. Stop = fill minus an ATR multiple. If a
+  day touches both stop and target, the stop is taken first.
+- Competing signals are ranked by 63-day return, then ticker. With today's index members, this flatters results.
+- When signals are skipped, 30 seeded random orders are run and their median is the headline figure. The single ranked
+  run is shown beside it.
+- A trade is skipped if cash buys under half the risk size. This rule was chosen after seeing the first results (tiny
+  positions dominated by fees), not before. It raised three of the four actual-order returns and lowered one.
+- A trade at its longest hold exits at that close. Trades still open at the end close at the last close, marked.
+- Buy and hold: equal weight, fractional shares, slippage, no fees. The start waits until half the tickers have 220 bars.
+- Practice trades in Replay never enter the journal.

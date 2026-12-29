@@ -1,0 +1,7 @@
+.bt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s3); align-items: start; }
+.bt-grid [hidden] { display: none; }
+.bt-grid input, .bt-grid select { width: 100%; min-width: 0; }
+.bt-flags { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-items: center; margin-top: var(--s3); }
+.bt-job { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin: var(--s3) 0; }
+.bt-job .progress { flex: 1; min-width: 220px; }
+#page-backtest .dt + .dt { margin-top: var(--s4); }

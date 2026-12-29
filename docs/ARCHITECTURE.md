@@ -197,7 +197,9 @@ Alerts, backtests, replay, search, backup
 | GET/POST `/api/alerts`; PATCH/DELETE `/api/alerts/{id}` | `{kind:price\|setup, symbol, condition:{op:above\|below,price}\|{setup}, repeat?}`; `{status}` | `[{id,…,status,last_triggered?,last_checked_at?}]` / `{id}` |
 | GET `/api/alerts/events`; POST `/api/alerts/events/seen` | `unseen?`; `{ids}` | `[{id,alert_id,symbol,at,bar_date,message,value?,seen_at?}]` |
 | POST `/api/backtests` | `{symbols(≤50)\|list, setups, from?, to?, stop_atr, target_r, max_hold, capital, risk_pct, fee, slippage_pct}` | `{id, params, equity:[{date,value,buy_hold?}], drawdown:[{date,pct}], trades:[{symbol,setup,entry_date,entry,exit_date,exit,shares,pnl,r,exit_reason}], stats:{return_pct,buy_hold_pct?,max_drawdown_pct,win_rate?,avg_r?,trades}, warnings:[survivorship, currency…]}` |
-| GET `/api/backtests`, `/api/backtests/{id}`; DELETE | | list / result |
+| GET `/api/backtests`, `/api/backtests/{id}`; DELETE | | list / result; `luck` holds the 30 random orders |
+| GET `/api/backtests/{options,job}`, `/api/backtests/{id}/trades.csv` | | form choices, progress (POST returns 202 when slow), trade list |
+| POST `/api/replay/session`, `/api/replay/session/{step,order,exit,finish}`; GET `/api/replay/results` | | server-held practice session; later bars are never sent |
 | GET `/api/replay/{sym}` | `end=DATE, count` | `{bars[] up to end only, signals:{setup:{matched, rules}}, next?, currency}`; never returns later bars |
 | GET `/api/search` | `q` | adds local lists and held tickers first; works without SEC; `sec_error?` |
 | GET `/api/backup`; POST `/api/restore` | ; database file | download (SQLite backup API, `auth_sessions` omitted) / `{restored_at}`; 422 |

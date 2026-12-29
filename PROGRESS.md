@@ -16,7 +16,7 @@ For whoever picks this up next. Decisions are in `DECISIONS.md`, contracts in `d
 | 2 | Scanner | Done |
 | 2 | Trading workflow | Done |
 | 2 | Research | Done |
-| 2 | Backtester and replay | In progress |
+| 2 | Backtester and replay | Done |
 | 2 | Usability | In progress |
 | 2 | Home network mode | In progress |
 | 3 | QA: every flow, screenshots at 390 and 1440 px in both themes | Not started |
@@ -39,6 +39,7 @@ Milestones 1 (data and charts) and 2 (watchlist, fundamentals, screener) and a h
 - Scanner on a phone: results start about 650 px down. Collapse the controls once a scan has run.
 - Scanner and screener: show the statement period next to fundamentals filters (`statement_period`, rest of F2).
 - Results tables on phones start with "Sort: Original order", which says little.
+- Backtest on a phone: the form fills the first screen, so a saved result opens out of sight. Collapse it when a result is shown.
 
 ## Queued after the upgrade: agent monitor
 Requested 2026-12-29, in the user's words: "Once this is done, create a "Jarvis" from iron man type interface program where
