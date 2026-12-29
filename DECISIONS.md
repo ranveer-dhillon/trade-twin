@@ -28,7 +28,11 @@ Newest milestone last. Terms were checked 2026-12-29.
 - **FRED** needs a free key for its API. Deferred to Milestone 4, where it is first used.
 - Prices are split-adjusted, not dividend-adjusted, to match real trade prices. The fully adjusted
   close is stored too, for the backtester.
-- Each refresh replaces a ticker's whole history, because a split rewrites every past price.
+- Refreshes fetch recent bars only. The whole history is reloaded when they disagree with the stored ones (split,
+  restatement, new dividend) or after a 90-day gap.
+- A reply that ends before, or is much shorter than, the stored history is rejected and the old data shown as stale.
+- No new bar for more than 10 sessions marks a ticker inactive. It is then retried weekly.
+- Stale downloaded tickers refresh in the background while the app runs, held and watched tickers first.
 - Bad rows are dropped, never filled in.
 
 ## Freshness

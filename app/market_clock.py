@@ -47,3 +47,19 @@ def session_status(code, now) -> dict:
         day = cal.next_session(day)
     is_trading = now >= cal.session_open(day)
     return {"open": is_trading, "changes_at": (cal.session_close(day) if is_trading else cal.session_open(day)).isoformat()}
+
+
+def session_state(code, now) -> str:
+    """"open", "pre" (a session day before the bell) or "closed"."""
+    if is_open(code, now):
+        return "open"
+    cal, now = calendar(code), _ts(now)
+    day = now.tz_convert(cal.tz).normalize().tz_localize(None)
+    return "pre" if cal.is_session(day) and now < cal.session_open(day) else "closed"
+
+
+def sessions_behind(code, bar_date, at) -> int:
+    """Completed sessions after bar_date as of time `at`."""
+    cal, done = calendar(code), pd.Timestamp(last_completed_session(code, at))
+    start = max(pd.Timestamp(bar_date) + pd.Timedelta(days=1), cal.first_session)
+    return 0 if start > done else len(cal.sessions_in_range(start, done))

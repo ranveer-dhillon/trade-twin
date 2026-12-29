@@ -105,7 +105,7 @@ out; open average cost is that of the unmatched shares; fees are pro-rated; CAD 
 
 ## API
 
-Types: `sym` ticker, `num` float, `?` nullable. `Row` = `symbol, name?, sector?, market, kind? (EQUITY, ETF, INDEX), currency, status, fetched_at,
+Types: `sym` ticker, `num` float, `?` nullable. `Row` = `symbol, name?, sector?, market, kind? (EQUITY, ETF, INDEX), currency, status, inactive, fetched_at,
 warning?, tradingview_url?, setups[], as_of, close, change_1d?%, change_20d?%, sma20?, sma50?, sma200?, rsi?,
 atr_pct?%, from_high?%, rel_volume?x, dollar_volume?, uptrend?, pullback?, breakout_price?` plus every metric key.
 

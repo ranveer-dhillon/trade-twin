@@ -269,7 +269,7 @@ def test_route_jobs_start_only_with_the_app(tmp_path, monkeypatch):
     ran = []
     monkeypatch.setattr(system, "jobs", lambda ctx: [Job("probe", 60, lambda: ran.append(1), delay=0)], raising=False)
     app = create_app(tmp_path, {"yfinance": Fake()})
-    assert [j.name for j in app.state.jobs.jobs] == ["probe"]
+    assert "probe" in [j.name for j in app.state.jobs.jobs]
     TestClient(app, base_url="http://127.0.0.1").get("/api/health")
     assert ran == []
     with TestClient(app, base_url="http://127.0.0.1"):

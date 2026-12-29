@@ -47,6 +47,11 @@ Without this, everything else works and you type tickers directly. `.env` is ign
 The app opens on **Home**: market hours, index closes, setups found at the last close, your watchlist and your latest
 recorded trades. Setups come from data downloaded on the Screener page, so refresh there first.
 
+## Keeping prices current
+
+While the app runs, downloaded tickers refresh by themselves after each close, about 5 minutes for the full list.
+The Data page shows progress, failures and inactive tickers.
+
 ## Using the screener
 
 1. Open **Screener**, pick your lists and select **Download latest data**. The first run takes roughly 15 minutes for

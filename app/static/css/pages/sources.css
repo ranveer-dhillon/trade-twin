@@ -1,0 +1,4 @@
+#page-sources .download { margin-bottom: var(--s3); }
+#page-sources .download h3 { font-size: var(--fs); margin: 0 0 var(--s1); }
+#page-sources .download p { margin: var(--s1) 0 0; }
+#page-sources .seg { margin-bottom: var(--s3); }

@@ -17,6 +17,14 @@ class NotFound(ProviderError):
     """Source answered, and has no data for this symbol."""
 
 
+class Transient(ProviderError):
+    """Network trouble or a server error: worth one retry."""
+
+
+class Rejected(ProviderError):
+    """The reply is unusable as a replacement for what is already stored."""
+
+
 @dataclass
 class DailySeries:
     # index: 'YYYY-MM-DD'; columns: open high low close adj_close volume.
@@ -29,12 +37,17 @@ class DailySeries:
     kind: str | None = None
     # Dividends per share over the last 12 months, in the listing's currency. None = unknown.
     dividends_ttm: float | None = None
+    # ('YYYY-MM-DD', amount) paid within the bars' range. None = the source does not say.
+    dividends: list | None = None
 
 
 class PriceProvider(Protocol):
     name: str
 
     def daily(self, symbol: str, years: int) -> DailySeries: ...
+
+    # Optional. Bars from `start` ('YYYY-MM-DD') to now. Without it every refresh is a full download.
+    def recent(self, symbol: str, start: str) -> DailySeries: ...
 
 
 def sum_ttm(dividends, last_bar):

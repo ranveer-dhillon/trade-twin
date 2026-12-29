@@ -2,6 +2,7 @@
 import json
 
 from . import bars as bars_mod, market_clock as clock, metrics, settings as settings_mod, technicals
+from .data import inactive_note, is_inactive
 from .listings import LISTS, UNIVERSE, market_of
 from .providers.base import NotFound, ProviderError
 from .scan import Scan
@@ -56,6 +57,7 @@ class Research:
         values = self._metrics(st, snap, meta, fx)
         return {"symbol": symbol, "name": meta["name"] or known.get("name"), "sector": known.get("sector"),
                 "market": market_of(symbol), "kind": meta["kind"], "currency": meta["currency"], "status": meta["status"],
+                "inactive": meta["inactive"],
                 "fetched_at": meta["fetched_at"], "warning": meta["warning"] or warning,
                 "tradingview_url": tradingview_url(symbol, meta["exchange"]),
                 "setups": technicals.setups(snap, settings), **snap, **{k: v["value"] for k, v in values.items()}}
@@ -70,6 +72,8 @@ class Research:
                      and r["version"] == f"{technicals.VERSION}|{metas[r['symbol']]['fetched_at']}"}
             docs = {r["key"][11:]: json.loads(r["value"]) for r in
                     con.execute("SELECT key, value FROM kv_cache WHERE key LIKE 'statements:%'")}
+            gone = {r["key"][8:]: json.loads(r["value"]).get("gone_at") for r in
+                    con.execute("SELECT key, value FROM kv_cache WHERE key LIKE 'history:%'")}
         fx, settings, expected = self._fx(), settings_mod.load(self.db), {}
         rows = []
         for symbol, meta in metas.items():
@@ -79,7 +83,9 @@ class Research:
             code = calendar_code(symbol)
             if code not in expected:
                 expected[code] = clock.last_completed_session(code, self.data.now())
-            meta |= {"status": "stale" if snap["as_of"] < expected[code] else "current", "warning": None}
+            inactive = is_inactive(symbol, snap["as_of"], gone.get(symbol) or meta["fetched_at"])
+            meta |= {"status": "stale" if inactive or snap["as_of"] < expected[code] else "current",
+                     "inactive": inactive, "warning": inactive_note(snap["as_of"]) if inactive else None}
             rows.append(self._row(symbol, snap, meta, docs.get(symbol, {}), fx, settings)
                         | {"has_fundamentals": symbol in docs})
         return rows
