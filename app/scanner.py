@@ -13,7 +13,8 @@ from functools import lru_cache
 import pandas as pd
 
 from . import bars as bars_mod, market_clock as clock, screen, signals
-from .listings import BENCHMARK, UNIVERSE, market_of
+from .listings import BENCHMARK, LISTS, UNIVERSE, market_of
+from .research import parsed
 from .symbols import calendar_code
 
 VERSION = "1"  # bump when the stored facts change
@@ -67,7 +68,7 @@ def facts(ctx_data, db, symbols):
             if version is None:
                 continue
             if symbol in stored and stored[symbol][0] == version:
-                out[symbol] = json.loads(stored[symbol][1])
+                out[symbol] = parsed(stored[symbol][1])
                 continue
             bars, meta = ctx_data.cached(symbol)
             done = bars_mod.completed(bars, symbol, meta["fetched_at"])
@@ -230,7 +231,7 @@ def judge(f, wanted, multiple, rs_rank):
 def scan(research, q, settings):
     """q: the screener query plus nearly, hide_stale, sort."""
     rows, counts = screen.load(research, q.lists)
-    ranked = eligible(research)
+    ranked = rows if set(q.lists) >= {*LISTS, "watchlist"} else eligible(research)
     all_facts = facts(research.data, research.db, [r["symbol"] for r in ranked])
     dates = market_dates(all_facts, list(all_facts))
     by_window = {w: strength(all_facts, list(all_facts), dates, w) for w in WINDOWS}
@@ -264,7 +265,7 @@ def scan(research, q, settings):
     out.sort(key=keys[q.sort])
     expected = {m: clock.last_completed_session(c, research.data.now()) for m, c in EXCHANGE.items()}
     return {"rows": out, **counts, "stale": stale, "excluded_na": unknown,
-            "missing_fundamentals": screen.missing_fundamentals(pool, q),
+            "missing_fundamentals": screen.missing_fundamentals(pool, q), "statements": screen.statement_periods(pool),
             "as_of": sorted({r["as_of"] for r in pool}), "rs_dates": dates, "expected": expected,
             "matched": sum(bool(r["matches"]) for r in out),
             "nearly": sum(not r["matches"] and bool(r["near"]) for r in out),

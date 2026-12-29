@@ -1,6 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import scanner, screen as screen_mod
@@ -28,6 +28,13 @@ class ScannerQuery(Screen):
     sort: Literal["score", "rs", "symbol"] = "score"
 
 
+def check_ranges(q):
+    for key, r in q.ranges.items():
+        if r.min is not None and r.max is not None and r.min > r.max:
+            label = next(f[1] for f in screen_mod.FIELDS if f[0] == key)
+            raise HTTPException(422, f"{label}: the minimum is above the maximum, so nothing can match.")
+
+
 def router(ctx):
     api = APIRouter()
 
@@ -41,10 +48,12 @@ def router(ctx):
 
     @api.post("/api/screener")
     def run_screener(q: Screen):
+        check_ranges(q)
         return screen_mod.screen(ctx.research, q)
 
     @api.post("/api/scanner")
     def run_scanner(q: ScannerQuery):
+        check_ranges(q)
         return scanner.scan(ctx.research, q, ctx.settings())
 
     @api.get("/api/relative-strength")

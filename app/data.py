@@ -4,6 +4,7 @@ import random
 import threading
 import time
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 
 import pandas as pd
 
@@ -46,6 +47,7 @@ def iso(dt):
     return dt.isoformat(timespec="seconds")
 
 
+@lru_cache(maxsize=8192)  # asked for every ticker on each scan, and the answer cannot change
 def is_inactive(symbol, last_bar, checked_at):
     """True when the source, asked at checked_at (ISO), had nothing newer than last_bar for many sessions."""
     return clock.sessions_behind(calendar_code(symbol), last_bar, datetime.fromisoformat(checked_at)) > INACTIVE_AFTER

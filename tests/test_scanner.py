@@ -6,10 +6,11 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from app import data as data_mod, market_clock as clock, scanner, signals
+from app import data as data_mod, market_clock as clock, scanner, screen, signals
 from app.main import create_app
 from app.providers import reference
 from app.providers.base import DailySeries
+from app.research import parsed
 from tests.test_m2 import set_bar, uptrend
 
 
@@ -257,3 +258,23 @@ def test_empty_database(env):
     assert r["items"] == [] and r["benchmark"]["reason"] == "not downloaded"
     assert env.http.get("/api/sectors", params={"market": "LSE"}).status_code == 422
     assert env.http.get("/api/relative-strength", params={"window": 5}).status_code == 422
+
+
+def test_statement_periods_count_the_old_ones():
+    rows = [{"statement_period": "2026-09-30", "statement_old": False},
+            {"statement_period": "2025-01-31", "statement_old": True},
+            {"statement_period": None, "statement_old": False}]
+    assert screen.statement_periods(rows) == {"with": 2, "old": 1, "oldest": "2025-01-31", "latest": "2026-09-30"}
+    assert screen.statement_periods([]) == {"with": 0, "old": 0, "oldest": None, "latest": None}
+
+
+def test_parsed_documents_follow_their_content():
+    assert parsed('{"a": 1}') is parsed('{"a": 1}') and parsed('{"a": 2}') == {"a": 2}
+
+
+@pytest.mark.parametrize("path", ["/api/scanner", "/api/screener"])
+def test_minimum_above_maximum_is_refused(tmp_path, path):
+    http = TestClient(create_app(tmp_path), base_url="http://127.0.0.1")
+    r = http.post(path, json={"lists": ["tsx"], "ranges": {"pe": {"min": 30, "max": 10}}})
+    assert r.status_code == 422 and r.json()["detail"].startswith("P/E (TTM): the minimum is above the maximum")
+    assert http.post(path, json={"lists": ["tsx"], "ranges": {"pe": {"min": 10, "max": 10}}}).status_code == 200

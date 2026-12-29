@@ -108,8 +108,8 @@ class Runner:
         have = self._downloaded()
         missing = [s for s in symbols if s not in have]
         if len(missing) == len(symbols):
-            raise HTTPException(422, "No prices are downloaded for these tickers. Download the list on the "
-                                     "Scanner page, or open a ticker's chart once, then run again.")
+            raise HTTPException(422, "No prices are downloaded for these tickers. Use Download all lists on "
+                                     "the Data page, or open a ticker's chart once, then run again.")
         with self.lock:
             if self.state["running"]:
                 raise HTTPException(409, "A backtest is already running. Wait for it or cancel it.")
@@ -238,6 +238,10 @@ class Runner:
                 **json.loads(row["result"])}
 
 
+def plural(n, one, many=None):
+    return f"{n} {one if n == 1 else many or one + 's'}"
+
+
 def warnings(r, out, frames, sessions, requested, currency, missing, short, runs):
     stats, found = out["stats"], []
     found.append("Survivorship: the lists hold today's members only. Companies that were removed or delisted "
@@ -253,9 +257,9 @@ def warnings(r, out, frames, sessions, requested, currency, missing, short, runs
     found.append("Fill assumptions: a gap through a stop or target fills at the open; if one day touches both, "
                  "the stop is taken first; orders fill completely; slippage applies to every fill.")
     if stats["all"]["trades"] < 30:
-        found.append(f"Only {stats['all']['trades']} trades. That is too few to judge a setup.")
+        found.append(f"Only {plural(stats['all']['trades'], 'trade')}. That is too few to judge a setup.")
     elif stats["out_of_sample"] and stats["out_of_sample"]["trades"] < 30:
-        found.append(f"Only {stats['out_of_sample']['trades']} out-of-sample trades. Read that column with caution.")
+        found.append(f"Only {plural(stats['out_of_sample']['trades'], 'out-of-sample trade')}. Read that column with caution.")
     if len(sessions) < 504:
         found.append(f"Short history: {len(sessions)} trading days, one kind of market at most.")
     if requested and requested < sessions[0]:
@@ -277,12 +281,13 @@ def warnings(r, out, frames, sessions, requested, currency, missing, short, runs
                      f"{f' and {len(late) - 8} more' if len(late) > 8 else ''}.")
     stale = sum(f.index[-1] < sessions[-1] for f in frames.values())
     if stale:
-        found.append(f"{stale} tickers have prices that end before {sessions[-1]}.")
+        found.append(f"{plural(stale, 'ticker has', 'tickers have')} prices that end before {sessions[-1]}.")
     if missing:
-        found.append(f"{len(missing)} tickers have no downloaded prices and were left out. "
-                     "Download the list on the Scanner page.")
+        found.append(f"{plural(len(missing), 'ticker has', 'tickers have')} no downloaded prices and "
+                     f"{'was' if len(missing) == 1 else 'were'} left out. Use Download all lists on the Data page.")
     if short:
-        found.append(f"{len(short)} tickers have too little history and were left out.")
+        found.append(f"{plural(len(short), 'ticker has', 'tickers have')} too little history and "
+                     f"{'was' if len(short) == 1 else 'were'} left out.")
     if runs > 1:
         found.append(f"This is run {runs} on these tickers. Settings chosen after seeing earlier results fit the "
                      "past, out-of-sample figures included.")

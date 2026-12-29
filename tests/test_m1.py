@@ -229,3 +229,20 @@ def test_reference_data(tmp_path, monkeypatch):
     e.t += timedelta(hours=2)
     assert e.http.get("/api/fx/usdcad").json()["stale"]
     assert Env(tmp_path / "x", Fake()).http.get("/api/fx/usdcad").status_code == 503
+
+
+def test_settings_patch_keeps_the_other_fields_and_limits_the_account(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    app = create_app(tmp_path)
+    http = TestClient(app, base_url="http://127.0.0.1")
+    assert http.patch("/api/settings", json={"account_size": 50000}).status_code == 200
+    r = http.patch("/api/settings", json={"risk_per_trade_pct": 2}).json()  # a tab that never saw the size
+    assert (r["account_size"], r["risk_per_trade_pct"]) == (50000, 2)
+    for send in (http.patch, http.put):
+        r = send("/api/settings", json={"account_size": 1e308})
+        assert r.status_code == 422 and "10,000,000,000 or less" in r.json()["detail"][0]["msg"]
+    assert http.patch("/api/settings", json={"nonsense": 1}).status_code == 422
+    with app.state.ctx.db.connect() as con:  # saved before there was a limit
+        con.execute("INSERT OR REPLACE INTO settings VALUES ('settings', '{\"account_size\": 1e308}')")
+    assert http.get("/api/settings").json()["account_size"] is None

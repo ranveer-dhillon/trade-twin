@@ -18,6 +18,12 @@ const AVERAGES = [["sma20", "--ma-1", "20 average"], ["sma50", "--ma-2", "50 ave
 const narrow = matchMedia("(max-width: 760px)");
 let leave = () => {};
 
+function about(ctx) {
+  const p = el("p", "Uses downloaded daily prices; get them with Download all lists on the ", { className: "muted small" });
+  p.append(el("a", "Data page", { href: ctx.href("data") }), ". Orders fill at the next open, with the same rules as the backtest. Prices are adjusted for any later share splits.");
+  return p;
+}
+
 const MARKUP = `
 <div id="top"></div>
 <div id="setup"></div>
@@ -98,7 +104,7 @@ export async function mount(root, { arg, query }, ctx) {
     const actions = el("div", "", { className: "toolbar" });
     actions.append(button("Start replay", { variant: "primary", type: "submit" }));
     if (resume) actions.append(button("Back to the current replay", { onClick: () => { $("setup").replaceChildren(); draw(resume); } }));
-    form.append(grid, flags, el("p", "Uses downloaded daily prices. Orders fill at the next open, with the same rules as the backtest. Prices are adjusted for any later share splits.", { className: "muted small" }), problem, actions);
+    form.append(grid, flags, about(ctx), problem, actions);
     sync();
     form.onsubmit = async (e) => {
       e.preventDefault();
@@ -112,7 +118,11 @@ export async function mount(root, { arg, query }, ctx) {
         history.replaceState(null, "", ctx.href("replay"));  // the address must not name a hidden ticker
         $("setup").replaceChildren();
         draw(got); results();
-      } catch (err) { if (!ctx.signal.aborted) problem.textContent = err.message; }
+      } catch (err) {
+        if (ctx.signal.aborted) return;
+        problem.textContent = err.message;
+        if (err.message.includes("Data page")) problem.append(" ", el("a", "Open the Data page", { href: ctx.href("data") }));
+      }
     };
     $("setup").replaceChildren(section("New replay", {}, form));
   }

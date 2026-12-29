@@ -12,10 +12,16 @@ export const styles = true;
 
 const REASON = { stop: "Stop", stop_gap: "Gap through stop", target: "Target", target_gap: "Gap over target",
   max_hold: "Time limit", trend: "Below 50 average", end_of_data: "Still open at the end" };
+const narrow = matchMedia("(max-width: 760px)");
 let leave = () => {};
 
 const pct = (v, d = 1) => v == null ? "N/A" : `${num(v, d)}%`;
 const setupNames = (list) => list.map((s) => SETUP[s]).join(" and ");
+// A problem that needs prices gets the link to where they are downloaded.
+const complain = (node, message, ctx) => {
+  node.textContent = message;
+  if (message.includes("Data page")) node.append(" ", el("a", "Open the Data page", { href: ctx.href("data") }));
+};
 
 const MEASURES = [
   ["Return, this order", (s) => change(s.return_pct)], ["Return a year", (s) => change(s.cagr_pct)],
@@ -53,9 +59,12 @@ function periodTables(run) {
 }
 
 export async function mount(root, { query }, ctx) {
-  const formBox = el("div", "", { className: "panel" }), jobBox = el("div"), resultBox = el("div"), savedBox = el("div");
-  root.append(pageHeader("Backtest", { sub: "Daily bars, long only. Past results, not a forecast." }), formBox, jobBox, resultBox, savedBox);
+  // On a phone the rules fold away so that an open result is on the first screen.
+  const rulesBox = el("details", "", { className: "panel bt-rules", open: true }), formBox = el("div"), jobBox = el("div"), resultBox = el("div"), savedBox = el("div");
+  rulesBox.append(el("summary", "Rules and new run"), formBox);
+  root.append(pageHeader("Backtest", { sub: "Daily bars, long only. Past results, not a forecast." }), rulesBox, jobBox, resultBox, savedBox);
   let timer = null, charts = [], open = null;
+  narrow.addEventListener("change", () => { if (!narrow.matches) rulesBox.open = true; }, { signal: ctx.signal });
   const clearCharts = () => { charts.forEach((c) => c.remove()); charts = []; };
   leave = () => { clearTimeout(timer); clearCharts(); };
 
@@ -120,7 +129,7 @@ export async function mount(root, { query }, ctx) {
       const got = await ctx.api("/backtests", send("POST", body));
       if (got.id) await show(got); else watch(got);
     } catch (err) {
-      if (!ctx.signal.aborted) { problem.textContent = err.message; run.disabled = false; }
+      if (!ctx.signal.aborted) { complain(problem, err.message, ctx); run.disabled = false; }
     }
   };
 
@@ -139,7 +148,7 @@ export async function mount(root, { query }, ctx) {
         if (ctx.signal.aborted) return;
         if (j.running) { update(j); timer = setTimeout(poll, 600); return; }
         jobBox.replaceChildren(); run.disabled = false;
-        if (j.error) problem.textContent = j.error;
+        if (j.error) complain(problem, j.error, ctx);
         else if (j.run_id) await show(await ctx.api("/backtests/" + j.run_id));
       } catch (e) {
         if (ctx.signal.aborted) return;
@@ -184,18 +193,25 @@ export async function mount(root, { query }, ctx) {
     });
     const gaps = [];
     if (r.symbols.missing.length) {
-      const a = el("a", "Open the Scanner page to download them", { href: ctx.href("screener"), className: "more" });
+      const a = el("a", "Download all lists on the Data page", { href: ctx.href("data"), className: "more" });
       gaps.push(el("p", `No prices for ${r.symbols.missing.slice(0, 8).join(", ")}${r.symbols.missing.length > 8 ? " and others" : ""}.`, { className: "muted small" }), a);
     }
     if (r.benchmark.reason) gaps.push(notice(r.benchmark.reason, { tone: "info" }));
     const settings = `${r.symbols.tested} of ${r.symbols.asked} tickers, ${r.equity[0].date} to ${r.equity.at(-1).date}. `
       + `Stop ${p.stop_atr} ATR, target ${p.target_r} R, ${p.max_hold} days at most, ${p.max_positions} positions, risk ${p.risk_pct}%, `
       + `fee ${num(p.fee)}, slippage ${p.slippage_pct}%.`;
+    const notes = el("details", "", { className: "bt-notes" });
+    notes.append(el("summary", "How this run was worked out, and its limits"), ...r.warnings.slice(1).map((w) => notice(w, { tone: "info" })), ...gaps);
+    const hold = (v) => {
+      const box = el("span", "Buy and hold ");
+      box.append(change(v, { digits: 1 }));
+      return box;
+    };
     // With signals skipped, two different things are on show: the typical random order and the one ranked run.
     const returns = (typical) => [
-      { label: "Return", value: change(typical ? luck.all.median : s.return_pct), sub: `Buy and hold ${pct(s.buy_hold?.return_pct)}` },
+      { label: "Return", value: change(typical ? luck.all.median : s.return_pct), sub: hold(s.buy_hold?.return_pct) },
       { label: "Out of sample return", value: change(typical ? luck.out_of_sample?.median : r.stats.out_of_sample?.return_pct),
-        sub: !r.stats.split_date ? "No split" : `From ${r.stats.split_date}. Buy and hold ${pct(r.stats.out_of_sample?.buy_hold?.return_pct)}` },
+        sub: !r.stats.split_date ? "No split" : hold(r.stats.out_of_sample?.buy_hold?.return_pct) },
     ];
     const ownRun = [
       { label: "Max drawdown", value: pct(s.max_drawdown_pct), sub: `Buy and hold ${pct(s.buy_hold?.max_drawdown_pct)}` },
@@ -212,11 +228,12 @@ export async function mount(root, { query }, ctx) {
         statStrip([...returns(false), ...ownRun]),
         ...(luck.runs ? [el("p", "Drawdown, trades, charts and tables below are all from this one order.", { className: "muted small" })] : []),
         ...(luck.runs ? [notice([luck.text, luck.out_of_sample_text].filter(Boolean).join(" "))] : [el("p", luck.reason, { className: "muted small" })]),
-        ...r.warnings.map((w) => notice(w, { tone: "info" })), ...gaps),
+        ...r.warnings.slice(0, 1).map((w) => notice(w, { tone: "info" })), notes),
       section(`Account value${only}`, { sub: r.currency }, equity),
       section(`Drawdown${only}`, { sub: "Below the highest value so far" }, fall),
       section("By period", { sub: r.stats.split_date ? `Split on ${r.stats.split_date}; a trade counts where it was bought` : "No split" }, ...periodTables(r)),
       section(`Trades${only}`, { actions: button("Download CSV", { href: `/api/backtests/${r.id}/trades.csv`, icon: "download" }) }, trades));
+    if (narrow.matches) { rulesBox.open = false; scrollTo(0, 0); }
     await saved();  // lists a new run, and offers to compare others with this one
   }
 
@@ -233,14 +250,15 @@ export async function mount(root, { query }, ctx) {
         ...[["Buy and hold return", (r) => change(r.stats.all.buy_hold?.return_pct)],
           ["Out of sample, this order", (r) => change(r.stats.out_of_sample?.return_pct)],
           ["Typical random order", (r) => change(r.luck.runs ? r.luck.all.median : r.stats.all.return_pct)],
-          ["Random orders, lowest", (r) => r.luck.runs ? pct(r.luck.all.min, 0) : "Not needed"],
-          ["Random orders, highest", (r) => r.luck.runs ? pct(r.luck.all.max, 0) : "Not needed"],
+          ["Random orders, lowest", (r) => r.luck.runs ? change(r.luck.all.min, { digits: 0 }) : "Not needed"],
+          ["Random orders, highest", (r) => r.luck.runs ? change(r.luck.all.max, { digits: 0 }) : "Not needed"],
           ["Random orders this run beats", (r) => r.luck.runs ? `${r.luck.all.below} of ${r.luck.runs}` : "Not needed"],
           ["Typical out of sample", (r) => change(r.luck.runs ? r.luck.out_of_sample?.median : r.stats.out_of_sample?.return_pct)]]
           .map(([name, f]) => ({ name, cells: { a: f(x), b: f(y) } }))];
       clearCharts();
       open = null;
-      history.replaceState(null, "", ctx.href("backtest"));  // so a row's link opens that run again
+      history.replaceState(null, "", ctx.href("backtest", null, { compare: `${x.id},${y.id}` }));
+      if (narrow.matches) rulesBox.open = false;
       resultBox.replaceChildren(section(`Run ${x.id} against run ${y.id}`, { sub: "Whole-run figures of each run's own order, except rows marked typical or random" }, sideBySide("Comparison", cols, rows)));
       resultBox.scrollIntoView({ block: "start" });
     } catch (e) { if (!ctx.signal.aborted) toast(e.message, { tone: "error" }); }
@@ -284,6 +302,7 @@ export async function mount(root, { query }, ctx) {
   }
   // A saved run's link changes only the query, which the router turns into a new mount.
   if (query.run) await openRun(query.run);
+  else if (/^\d+,\d+$/.test(query.compare ?? "")) await compare(...query.compare.split(","));
   else resultBox.replaceChildren(emptyState("No run open. Set the rules and run, or open a saved run below."));
   try {
     const job = await ctx.api("/backtests/job");

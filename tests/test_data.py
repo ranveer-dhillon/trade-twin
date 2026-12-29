@@ -426,3 +426,22 @@ def test_sources_have_no_plans_and_collect_route_modules(tmp_path, monkeypatch):
     monkeypatch.setattr(system, "SOURCES", [("probe", "Use", "Note")], raising=False)
     body = Env(tmp_path, Source(history())).http.get("/api/sources").json()
     assert set(body) == {"sources"} and "probe" in [s["id"] for s in body["sources"]]
+
+
+def test_source_errors_are_explained_plainly_without_documentation_links():
+    from app.routes.data_health import error_parts
+    raw = ("HTTPStatusError: Client error '403 Forbidden' for url 'https://example.test/x'\n"
+           "For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403")
+    got = error_parts(raw)
+    assert got["last_error_text"] == "The source refused the request."
+    assert "mozilla" not in got["last_error"] and "403" in got["last_error"]
+    assert error_parts("ReadTimeout: timed out")["last_error_text"] == "The source did not answer in time."
+    assert error_parts("bad reply") == {"last_error_text": "bad reply", "last_error": "bad reply"}
+    assert error_parts(None) == {"last_error_text": None, "last_error": None}
+
+
+def test_inactive_check_is_remembered_without_changing_its_answer():
+    from app import data
+    args = ("AAPL", "2026-01-02", "2026-12-29T12:00:00+00:00")
+    assert data.is_inactive(*args) is True and data.is_inactive.__wrapped__(*args) is True
+    assert data.is_inactive("AAPL", "2026-12-28", args[2]) is False

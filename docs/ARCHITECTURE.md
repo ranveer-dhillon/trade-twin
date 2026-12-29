@@ -114,7 +114,7 @@ atr_pct?%, from_high?%, rel_volume?x, dollar_volume?, uptrend?, pullback?, break
 | Method, path | Request | Response; errors |
 |---|---|---|
 | GET `/api/health` | | `{app, ok}` |
-| GET/PUT `/api/settings` | `Settings` | `Settings`; 422 |
+| GET/PUT `/api/settings`; PATCH | `Settings`; only the changed fields | `Settings`; 422 |
 | GET `/api/fx/usdcad` | | `{value:{rate,date}, source, fetched_at, stale, warning?}`; 503 |
 | GET `/api/search` | `q` | `{results:[{symbol,name}], source, fetched_at, stale}`; 503 |
 | GET `/api/chart/{sym}` | | `{meta:{symbol,name?,currency,exchange?,kind?,provider,fetched_at,last_bar,partial_last_bar,status,expected_session,warning?,dividends_ttm?,tradingview_url?}, bars:[{time,open,high,low,close,adj_close,volume?,sma20?,sma50?,sma200?,rsi14?,atr14?,vol_avg20?}], executions:[row]}`; 404, 422, 503 |

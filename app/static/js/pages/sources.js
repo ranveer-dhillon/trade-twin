@@ -46,6 +46,17 @@ export async function mount(root, params, ctx) {
     });
   }
 
+  // The plain sentence, with the source's own wording one tap away.
+  function problem(lead, text, detail, after = "") {
+    const box = el("span", `${lead}${text}${after}`);
+    if (detail && detail !== text) {
+      const more = el("details", "", { className: "tech" });
+      more.append(el("summary", "Technical detail"), el("p", detail, { className: "muted small" }));
+      box.append(more);
+    }
+    return box;
+  }
+
   function makeTable() {
     return dataTable({
       label: "Tickers", rows: items, key: (i) => i.symbol, href: (i) => ctx.href("chart", i.symbol), pageSize: 500,
@@ -57,7 +68,7 @@ export async function mount(root, params, ctx) {
         { key: "last_bar", label: "Last bar", cell: (i) => i.last_bar ?? "N/A" },
         { key: "fetched_at", label: "Fetched", cell: (i) => when(i.fetched_at) },
         { key: "failure_count", label: "Problem", wide: true,
-          cell: (i) => i.failure_count ? `Failed ${i.failure_count} ${i.failure_count === 1 ? "time" : "times"} in a row, last ${when(i.last_error_at)}: ${i.last_error}`
+          cell: (i) => i.failure_count ? problem(`Failed ${i.failure_count} ${i.failure_count === 1 ? "time" : "times"} in a row, last ${when(i.last_error_at)}. `, i.last_error_text ?? "", i.last_error)
             : i.inactive ? `No new prices since ${i.last_bar}. It may be delisted or halted.` : "None" },
       ],
     });
@@ -89,8 +100,11 @@ export async function mount(root, params, ctx) {
       tickers.replaceChildren(table);
       refreshShown.disabled = !items.length;
       more.replaceChildren(...(next ? [button("Show more", { onClick: () => loadHealth(true) })] : []));
-      jobs.replaceChildren(...h.jobs.filter((j) => j.last_error_at > (j.last_ok ?? "")).map((j) =>
-        notice(`${JOBS[j.name] ?? j.name} failed ${when(j.last_error_at)}: ${j.last_error}`, { tone: "error" })));
+      jobs.replaceChildren(...h.jobs.filter((j) => j.last_error_at > (j.last_ok ?? "")).map((j) => {
+        const box = notice("", { tone: "error" });
+        box.lastChild.append(problem(`${JOBS[j.name] ?? `The job ${j.name.replaceAll("_", " ")}`} failed ${when(j.last_error_at)}. `, j.last_error_text, j.last_error));
+        return box;
+      }));
     } catch (e) {
       if (ctx.signal.aborted || run !== latest) return;
       table = null;
@@ -106,11 +120,11 @@ export async function mount(root, params, ctx) {
       sources.replaceChildren(dataTable({
         label: "Data sources", rows: s.sources, key: (x) => x.id,
         columns: [
-          { key: "id", label: "Source", cell: (x) => el("b", x.id) },
+          { key: "id", label: "Source", cell: (x) => el("b", x.name), value: (x) => x.name },
           { key: "use", label: "Used for", wide: true },
           { key: "last_ok", label: "Last success", cell: (x) => when(x.last_ok), value: (x) => x.last_ok },
           { key: "last_error", label: "Last error", wide: true, value: (x) => x.last_error_at,
-            cell: (x) => x.last_error ? `${when(x.last_error_at)}: ${x.last_error}${x.last_ok > x.last_error_at ? " (working since)" : ""}` : "None" },
+            cell: (x) => x.last_error ? problem(`${when(x.last_error_at)}: `, x.last_error_text, x.last_error, x.last_ok > x.last_error_at ? " Working since." : "") : "None" },
           { key: "note", label: "Notes", wide: true }],
       }));
     } catch (e) { if (!ctx.signal.aborted) sources.replaceChildren(errorState(e.message, { onRetry: loadSources })); }

@@ -57,6 +57,14 @@ def missing_fundamentals(rows, q):
     return sum(not r["has_fundamentals"] for r in rows) if used & _FUNDAMENTAL else 0
 
 
+def statement_periods(rows):
+    """How recent the fundamentals behind a set of results are."""
+    dated = [r for r in rows if r["statement_period"]]
+    periods = [r["statement_period"] for r in dated]
+    return {"with": len(dated), "old": sum(r["statement_old"] for r in dated),
+            "oldest": min(periods, default=None), "latest": max(periods, default=None)}
+
+
 def screen(research, q):
     rows, counts = load(research, q.lists)
     fresh = [r for r in rows if r["status"] != "stale"]
@@ -65,4 +73,5 @@ def screen(research, q):
         hits = [r for r in hits if set(q.setups) & set(r["setups"])]
     hits.sort(key=lambda r: (-len(r["setups"]), r["symbol"]))
     return {"rows": hits, **counts, "stale": len(rows) - len(fresh), "excluded_na": unknown,
-            "missing_fundamentals": missing_fundamentals(fresh, q), "as_of": sorted({r["as_of"] for r in fresh})}
+            "missing_fundamentals": missing_fundamentals(fresh, q),
+            "statements": statement_periods(fresh), "as_of": sorted({r["as_of"] for r in fresh})}

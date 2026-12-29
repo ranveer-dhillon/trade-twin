@@ -2,7 +2,7 @@
 import { send } from "../core/api.js";
 import { build, el, say } from "../core/dom.js";
 import { SETUP, fmt, price, when } from "../core/format.js";
-import { button, change, confirmDialog, dataTable, dialog, emptyState, errorState, field, input, loading, menu,
+import { button, change, chip, confirmDialog, dataTable, dialog, emptyState, errorState, field, input, loading, menu,
   notice, pageHeader, progressBar, segmented, sheet, skeleton, statusBadge, tabs, toast } from "../core/ui.js";
 import { picker } from "../charts/picker.js";
 import { loadState, saveState } from "../charts/state.js";
@@ -15,6 +15,7 @@ export const styles = true;
 
 const AUTO = 30;  // tickers fetched one by one without being asked
 const COLS = [["change_1d", "1 day", "%", 1], ["change_20d", "20 sessions", "%", 2], ["rsi", "RSI", "n", 2], ["from_high", "From 52w high", "%", 3], ["rel_volume", "Volume ÷ avg", "x", 3], ["pe", "P/E", "x", 3], ["revenue_growth", "Rev. growth", "%", 3], ["market_cap", "Market cap, sorted in CAD", "money", 3]];
+const isIndex = (r) => r.kind === "INDEX" || r.symbol.startsWith("^");  // points, not money
 const trend = (r) => r.uptrend == null ? "N/A" : r.uptrend ? "Up" : "Not up";
 let leave = () => {};
 
@@ -42,7 +43,7 @@ export async function mount(root, params, ctx) {
   const known = new Map(), tried = new Set();  // symbol -> {r} or {error}; fetched once per visit
   const current = () => lists.find((w) => w.id === state.list) ?? lists[0];
   const path = (list, symbol) => `/watchlists/${list.id}/items${symbol ? "/" + encodeURIComponent(symbol) : ""}`;
-  const choose = (id) => { state.list = id; saveState(ctx, "watchlist", state); table = null; refresh(); };
+  const choose = (id) => { state.list = id; saveState(ctx, "watchlist", state); table = null; say($("watch-msg"), ""); refresh(); };
 
   $("head").append(pageHeader("Watchlist", { actions: button("New list", { icon: "plus", onClick: () => nameDialog("New list", "", async (name) => {
     const made = await ctx.api("/watchlists", send("POST", { name }));
@@ -51,11 +52,14 @@ export async function mount(root, params, ctx) {
 
   const form = picker(ctx, { label: "Ticker to add", placeholder: "Add a ticker, e.g. SHOP.TO", submit: "Add", onPick: async (symbol) => {
     say($("watch-msg"), "Checking ticker…");
+    // Words with spaces are a company name: splitting them into tickers would add the wrong ones.
+    if (/\s/.test(symbol) && !/[,;:]/.test(symbol)) return suggest(symbol);
     try {
       const list = current() ?? { id: (await ctx.api("/watchlists", send("POST", { name: "Watchlist" }))).id, name: "Watchlist" };
       state.list = list.id;
       const r = await ctx.api(path(list), { ...send("POST", { symbols: [symbol] }), timeout: 60000 });
-      if (r.rejected.length) return say($("watch-msg"), `${r.rejected[0].input}: ${r.rejected[0].reason}`, true);
+      if (r.rejected.length) return r.rejected[0].reason.startsWith("No data") ? suggest(symbol)
+        : say($("watch-msg"), `${r.rejected[0].input}: ${r.rejected[0].reason}`, true);
       say($("watch-msg"), r.added.length ? `${r.added.join(", ")} added.` : `${r.existing.join(", ")} is already on this list.`);
       form.input.value = "";
       ctx.bus.emit("watchlist:changed", { symbol: r.added[0] ?? r.existing[0] });
@@ -64,6 +68,18 @@ export async function mount(root, params, ctx) {
   } });
   form.id = "watch-add";
   $("tools").append(form, button("Bulk add or import", { icon: "plus", onClick: bulk }));
+
+  // Not a ticker: offer what the company search finds for it.
+  async function suggest(typed) {
+    let found = [];
+    try { found = (await ctx.api("/search?q=" + encodeURIComponent(typed))).results.slice(0, 5); } catch { /* the message below still helps */ }
+    if (ctx.signal.aborted || form.input.value.trim() !== typed) return;
+    if (!found.length) return say($("watch-msg"), `No ticker or company found for ${typed}. Search with Ctrl K, or use Bulk add or import for several tickers.`, true);
+    say($("watch-msg"), "");
+    const box = el("div", "", { className: "chips" });
+    box.append(...found.map((r) => chip(`${r.symbol} ${r.name}`, { onClick: () => { form.input.value = r.symbol; form.requestSubmit(); } })));
+    $("watch-msg").append(el("p", `${typed} is not a ticker. Choose the company to add:`, { className: "small" }), box);
+  }
 
   function nameDialog(title, value, save) {
     const name = field("Name", input({ value, maxLength: 40 }));
@@ -89,7 +105,7 @@ export async function mount(root, params, ctx) {
         at > 0 && { label: "Move left", onSelect: () => move(at - 1) },
         at < lists.length - 1 && { label: "Move right", onSelect: () => move(at + 1) },
         { label: "Delete list", icon: "trash", onSelect: async () => {
-          if (!await confirmDialog(`Delete the list ${list.name} and its ${list.items.length} tickers?`)) return;
+          if (!await confirmDialog(`Delete the list ${list.name} and its ${list.items.length} ${list.items.length === 1 ? "ticker" : "tickers"}?`)) return;
           try { await ctx.api(`/watchlists/${list.id}`, { method: "DELETE" }); toast(`${list.name} deleted.`); ctx.bus.emit("watchlist:changed", {}); choose(null); }
           catch (e) { say($("watch-msg"), e.message, true); }
         } },
@@ -134,8 +150,8 @@ export async function mount(root, params, ctx) {
     label: "Watchlist", rows, sort, onSort: (s) => sort = s, key: (r) => r.symbol, href: (r) => ctx.href("chart", r.symbol), actions,
     empty: "This list is empty. Add a ticker above, or use Bulk add or import.",
     columns: [
-      { key: "symbol", label: "Ticker", value: (r) => r.symbol, cell: (r) => [el("b", r.symbol), el("small", r.r?.name ?? ""), r.note ? el("small", `Note: ${r.note}`) : ""] },
-      { key: "close", label: "Price", numeric: true, priority: 1, value: (r) => r.r?.close, cell: cell((r) => price(r.close, r.currency)) },
+      { key: "symbol", label: "Ticker", value: (r) => r.symbol, cell: (r) => [el("b", r.symbol), el("small", r.r?.name ?? ""), r.note ? el("small", `Note: ${r.note}`, { className: "note-inline" }) : ""] },
+      { key: "close", label: "Price", numeric: true, priority: 1, value: (r) => r.r?.close, cell: cell((r) => price(r.close, isIndex(r) ? null : r.currency)) },
       ...COLS.map(([k, label, u, priority]) => ({ key: k, label, numeric: true, priority,
         value: (r) => k === "market_cap" ? r.r?.market_cap_cad : r.r?.[k],
         cell: cell((r) => k === "change_1d" ? change(r[k], { digits: 1 }) : k === "market_cap" ? marketCap(r) : fmt(r[k], u)) })),
@@ -143,16 +159,20 @@ export async function mount(root, params, ctx) {
       { key: "setups", label: "Setup", value: (r) => r.r?.setups.join(), cell: cell((r) => r.setups.map((s) => SETUP[s]).join(", ") || "None") },
       { key: "earnings", label: "Earnings", value: (r) => earnings[r.symbol]?.next, cell: (r) => {
         const e = earnings[r.symbol];
-        return e?.next ? `${e.next}${e.estimated ? " (est.)" : ""}` : "N/A";
+        if (e?.next) return `${e.next}${e.estimated ? " (est.)" : ""}`;
+        return e === undefined ? "N/A" : e === null ? "N/A, not looked up" : "N/A, no date known";
       } },
       { key: "as_of", label: "Data", wide: true, value: (r) => r.r?.as_of, cell: (row) => {
         if (row.error) return el("span", row.error);
         if (!row.r) return el("span", "Not loaded yet");
-        const r = row.r, box = el("span", `${r.as_of} close `);
-        if (r.status === "stale") box.append(statusBadge("stale"));
+        const r = row.r, box = el("span"), date = el("span", `${r.as_of} close `, { className: "as-of" });
+        box.append(date);
+        if (r.status === "stale") date.append(statusBadge("stale"));
         box.append(el("small", r.warning ?? `fetched ${when(r.fetched_at)}`));
         return box;
-      } }],
+      } },
+      // Its own full line in the phone list; in the table the note sits under the ticker.
+      { key: "note", label: "Note", wide: true, sortable: false, cell: (r) => r.note }],
   });
 
   const rowsOf = (list) => list.items.map((i) => ({ symbol: i.symbol, note: i.note, ...known.get(i.symbol) }));
@@ -201,7 +221,7 @@ export async function mount(root, params, ctx) {
       ...cached.rows.filter((r) => { const k = known.get(r.symbol).r; return k.status === "stale" || (k.kind === "EQUITY" && k.has_fundamentals === false); }).map((r) => r.symbol)].filter((s) => !tried.has(s));
     if (wanting.length > AUTO) {
       const rest = wanting.slice(AUTO);
-      $("watch-more").append(button(`Load details for ${rest.length} more tickers`, { onClick: (e) => { e.currentTarget.remove(); fill(id, list, rest); } }));
+      $("watch-more").append(button(`Load details for ${rest.length} more ${rest.length === 1 ? "ticker" : "tickers"}`, { onClick: (e) => { e.currentTarget.remove(); fill(id, list, rest); } }));
     }
     await fill(id, list, wanting.slice(0, AUTO));
   }
@@ -261,7 +281,7 @@ export async function mount(root, params, ctx) {
         if (unknown.length) {
           const bar = progressBar("Checking new tickers");
           const cancel = button("Stop checking", { onClick: () => { stop = true; cancel.disabled = true; } });
-          status.replaceChildren(el("p", `${total.added.length} added so far. Looking up ${unknown.length} tickers not seen before, one at a time.`), bar, cancel);
+          status.replaceChildren(el("p", `${total.added.length} added so far. Looking up ${unknown.length} ${unknown.length === 1 ? "ticker" : "tickers"} not seen before, one at a time.`), bar, cancel);
           let done = 0;
           for (const symbol of unknown) {
             bar.set(done, unknown.length, `Checking ${symbol}, ${done + 1} of ${unknown.length}`);

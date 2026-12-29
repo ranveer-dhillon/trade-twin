@@ -1,7 +1,6 @@
 .ranges { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--s2) var(--s5); margin: var(--s2) 0; }
 .range { display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px; gap: var(--s2); align-items: center; }
 .range > input { width: 100%; }
-#scan-bar { margin: var(--s2) 0; }
 .checks { display: flex; flex-wrap: wrap; gap: 0 var(--s4); }
 #saved .field.grow { max-width: 280px; }
 .selection[hidden] { display: none; }
@@ -48,3 +47,4 @@
   .rules > li { grid-template-columns: 56px minmax(0, 1fr); }
   .rules > li > b { grid-column: 2; }
 }
+@media (min-width: 761px) { #controls > summary { display: none; } }

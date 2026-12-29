@@ -6,3 +6,7 @@
 .bulk { display: grid; gap: var(--s3); }
 .bulk ul { margin: var(--s1) 0; }
 @media (max-width: 760px) { #watch-add { flex: 1 0 100%; max-width: none; } }
+#page-watchlist .dt td.n, #page-watchlist .as-of { white-space: nowrap; }
+#page-watchlist .dt:not(.compact) :is(th:nth-last-child(2), td[data-label="Note"]), #page-watchlist .dt td[data-label="Note"]:empty { display: none; }
+#page-watchlist .dt.compact .note-inline { display: none; }
+#watch-msg .chips { margin-bottom: var(--s2); }

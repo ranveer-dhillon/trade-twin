@@ -43,7 +43,7 @@ export function trendView(d) {
   else {
     const grid = el("div", "", { className: "trends" });
     grid.append(...TREND.filter((t) => t[3]).map(([k, label, unit]) => bars(d.years, k, label, unit)).filter(Boolean));
-    out.push(el("p", `${d.years.length} fiscal years, amounts in ${d.currency}. Year is the year the fiscal period ends.`, { className: "muted small" }), grid);
+    out.push(el("p", `${d.years.length} fiscal ${d.years.length === 1 ? "year" : "years"}, amounts in ${d.currency}. Year is the year the fiscal period ends.`, { className: "muted small" }), grid);
     out.push(dataTable({
       label: "Annual figures", rows: [...d.years].reverse(), key: (y) => y.end,
       columns: [{ key: "end", label: "Year to", cell: (y) => el("b", y.end), sortable: false },
@@ -71,7 +71,7 @@ export async function fillTrend(box, ctx, symbol, current = () => true) {
 }
 
 export async function fillPeers(box, ctx, symbol, current = () => true) {
-  box.replaceChildren(el("p", "Loading peers. This can take about 10 seconds the first time.", { className: "muted small" }), loading("Loading peers", 4));
+  box.replaceChildren(el("p", "Loading peers. The first time, each company is fetched in turn, which can take half a minute. The rest of the page works meanwhile.", { className: "muted small" }), loading("Loading peers", 4));
   let p;
   try { p = await ctx.api("/peers/" + encodeURIComponent(symbol), { timeout: 90000 }); }
   catch (e) {

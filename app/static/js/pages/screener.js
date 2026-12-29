@@ -2,7 +2,7 @@ import { api, send } from "../core/api.js";
 import { build, el, say } from "../core/dom.js";
 import { SETUP, compact, fmt, num, price } from "../core/format.js";
 import { button, change, check, dataTable, dialog, emptyState, errorState, field, icon as glyph, input, loading, menu, notice,
-  pageHeader, progressBar, segmented, select, statusBadge, tabs, toast } from "../core/ui.js";
+  pageHeader, segmented, select, statusBadge, tabs, toast } from "../core/ui.js";
 
 export const title = "Scanner";
 export const nav = "Scanner";
@@ -11,34 +11,36 @@ export const icon = "scan";
 export const styles = true;
 
 const PAGE = 50;
+const narrow = matchMedia("(max-width: 760px)");
+const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 const OPS = { ">=": "≥", "<=": "≤" };
 const SORTS = [["score", "Score"], ["rs", "Relative strength"], ["change_1d", "Change, 1 day"], ["distance", "Nearest to level"], ["symbol", "Ticker"]];
 const PARTS = [["rs", "Relative strength", 40], ["distance", "Distance to level", 25], ["trend", "Trend", 20], ["volume", "Volume", 15]];
 const MARKUP = `
 <div id="head"></div>
 <div id="view-tabs"></div>
+<div id="screen-state"></div>
 <div id="setups-view">
-  <div id="screen-state"></div>
-  <details class="panel" id="data-box"><summary>Data download</summary>
-    <div class="toolbar"><button id="scan-btn" type="button">Download latest data</button><button id="scan-stop" type="button" hidden>Stop</button></div>
-    <div id="scan-bar" hidden></div>
-    <p id="scan-msg" role="status" class="small"></p>
-    <p class="muted small">The scanner reads downloaded data only, for the lists ticked under Filters. The first full download takes roughly 15 minutes for both lists.</p>
+  <p id="scan-running" class="small" hidden></p>
+  <details id="controls" open><summary>Filters and scan</summary>
+    <div class="toolbar" id="saved"></div>
+    <form id="screen-form">
+      <details class="panel" id="filter-box"><summary>Filters</summary>
+        <span class="checks" id="scan-lists"></span>
+        <span class="checks" id="setup-checks"></span>
+        <p class="muted small">With no setup ticked, every stock is listed.</p>
+        <div class="toolbar"><div class="field"><label for="sector">Sector</label><select id="sector" name="sector"><option value="">All sectors</option></select></div></div>
+        <div id="ranges-technical" class="ranges"></div>
+        <p class="muted small">Prices and market cap are in each stock's own currency. Value traded is converted to CAD.</p>
+        <details><summary>Fundamental filters</summary>
+          <p class="muted small" id="statement-note">Fundamentals come from each company's latest downloaded statements.</p>
+          <div id="ranges-fundamental" class="ranges"></div></details>
+      </details>
+      <div class="toolbar"><button class="btn-primary">Run scan</button><button type="button" id="clear">Clear filters</button></div>
+    </form>
   </details>
-  <div class="toolbar" id="saved"></div>
-  <form id="screen-form">
-    <details class="panel" id="filter-box"><summary>Filters</summary>
-      <span class="checks" id="scan-lists"></span>
-      <span class="checks" id="setup-checks"></span>
-      <p class="muted small">With no setup ticked, every stock is listed.</p>
-      <div class="toolbar"><div class="field"><label for="sector">Sector</label><select id="sector" name="sector"><option value="">All sectors</option></select></div></div>
-      <div id="ranges-technical" class="ranges"></div>
-      <p class="muted small">Prices and market cap are in each stock's own currency. Value traded is converted to CAD.</p>
-      <details><summary>Fundamental filters</summary><div id="ranges-fundamental" class="ranges"></div></details>
-    </details>
-    <div class="toolbar"><button class="btn-primary">Run scan</button><button type="button" id="clear">Clear filters</button></div>
-  </form>
   <div id="screen-msg" role="status"></div>
+  <div id="results"></div>
   <details class="section"><summary>How the ranking and setups work</summary>
     <p class="small" id="score-note"></p>
     <ul class="small">
@@ -48,12 +50,11 @@ const MARKUP = `
       <li>Only completed sessions count. Early closes and holiday weeks have thin volume, so breakouts are often missed then. These rules find candidates and are not recommendations.</li>
     </ul>
   </details>
-  <div id="results"></div>
 </div>
 <div id="rs-view" hidden></div>`;
 
 // Kept between visits, so results, filters, open rows and ticks survive leaving the page.
-let dom = null, $, form, bar, ctx = null, options = null, polling = null, visible = false;
+let dom = null, $, form, ctx = null, options = null, polling = null, visible = false;
 let last = null, order = "score", shown = PAGE, earnings = {}, filters = [], filterId = null, run = 0, restored = false;
 const open = new Set(), ticked = new Set();
 let rsState = { market: "US", window: "63", sector: "" };
@@ -64,6 +65,7 @@ export async function mount(root, { query }, context) {
   root.append(dom);
   visible = true;
   showView(query.view === "rs" ? "rs" : "setups");
+  if (!narrow.matches) $("controls").open = true;
   await load(query);
 }
 
@@ -141,7 +143,7 @@ async function load(query) {
     filterId = null; last = null; shown = PAGE;
     history.replaceState(null, "", ctx.href("screener"));
   }
-  if (query.view === "rs") drawStrength();
+  if (!$("rs-view").hidden) drawStrength();
   pollScan();
   loadFilters();
   if (last) draw();
@@ -162,6 +164,8 @@ async function scan({ quiet = false } = {}) {
     if (id !== run) return;
     last = { ...r, query };
     draw();
+    // A phone shows the results first; the controls are one tap away.
+    if (!quiet && narrow.matches && r.rows.length) $("controls").open = false;
     loadEarnings(id);
   } catch (e) {
     if (id === run && e.message) $("results").replaceChildren(errorState(e.message, { title: "The scan did not run", onRetry: () => scan() }));
@@ -177,23 +181,21 @@ async function loadEarnings(id) {
   if (id === run) { earnings = found; draw(); }
 }
 
+// Downloads are started on the Data page; this only says one is running and rescans after it.
 async function pollScan() {
   clearTimeout(polling);
   let s;
-  try { s = await ctx.api("/scan"); } catch (e) { if (e.message) say($("scan-msg"), e.message, true); return; }
-  const was = !$("scan-bar").hidden;
-  $("scan-btn").disabled = s.running; $("scan-stop").hidden = !s.running;
-  $("scan-bar").hidden = !s.running; bar.set(s.done, s.total, `${s.done} of ${s.total}`);
-  const failed = s.failed.length ? ` ${s.failed.length} had problems: ${s.failed.slice(0, 8).map((f) => f.symbol).join(", ")}${s.failed.length > 8 ? " and more" : ""}.` : "";
+  try { s = await ctx.api("/scan"); } catch { return; }  // the scan below reports an unreachable app
+  const line = $("scan-running"), was = !line.hidden;
+  line.hidden = !s.running;
   if (s.running) {
-    $("data-box").open = true;
-    say($("scan-msg"), `${s.done} of ${s.total}, now ${s.current ?? "starting"}.${failed}`);
+    line.replaceChildren(`Prices are downloading: ${s.done} of ${s.total}. Results update when it finishes. `, dataLink("Open the Data page"));
     if (visible) polling = setTimeout(pollScan, 1500);
-  } else {
-    if (s.message) say($("scan-msg"), `${s.message} ${s.done} of ${s.total} processed.${failed}`);
-    if (was && visible) scan({ quiet: true });
-  }
+  } else if (was && visible) scan({ quiet: true });
 }
+
+const dataLink = (text) => el("a", text, { href: ctx.href("data") });
+const toData = () => button("Go to the Data page", { href: ctx.href("data") });
 
 /* ---------- results ---------- */
 function sorted() {
@@ -216,7 +218,8 @@ const figure = (label, value, cls = "") => {
   box.append(el("small", label), value instanceof Node ? value : el("b", value));
   return box;
 };
-const earningsText = (e) => e?.next ? `${e.next}${e.estimated ? " est." : ""}` : "N/A";
+const earningsText = (e) => e === null ? "Not looked up" : e.next ? `${e.next}${e.estimated ? " est." : ""}` : "No date known";
+const fundamentalKeys = () => Object.keys(last.query.ranges).filter((k) => options.fields.find((f) => f.key === k)?.group !== "Technical");
 
 const unitText = (v, unit) => v == null ? "N/A" : unit === "price" ? num(v, v < 1 ? 4 : 2) : unit === "x" ? `${num(v)}x` : num(v, 1);
 
@@ -278,6 +281,7 @@ function details(r) {
   }
   add("Sector", r.sector ?? "N/A");
   if (earnings[r.symbol] !== undefined) add("Next earnings", earningsText(earnings[r.symbol]));
+  add("Statements to", r.statement_period ? `${r.statement_period}${r.statement_old ? " (old)" : ""}` : "N/A: none downloaded");
   add("Close of", r.as_of);
   box.append(facts);
 
@@ -308,6 +312,7 @@ function card(r) {
   if (r.status === "stale") tags.append(statusBadge("stale", `Stale, ${r.as_of}`));
   if (r.early_close) tags.append(tag("Early close: thin volume", "warn"));
   if (r.short_week) tags.append(tag("Holiday week: thin volume", "warn"));
+  if (r.statement_old && fundamentalKeys().length) tags.append(tag(`Old statements, to ${r.statement_period}`, "warn"));
   const figures = el("span", "", { className: "figures" });
   figures.append(figure("Score", num(r.score, 1)), figure(`Price ${r.currency ?? ""}`, price(r.close)),
     figure("1 day", change(r.change_1d, { digits: 1 })), figure("Rel. strength", r.rs_rank == null ? "N/A" : num(r.rs_rank, 0)));
@@ -343,19 +348,28 @@ function drawSelection() {
 function draw() {
   const r = last;
   $("score-note").textContent = r.score_note;
+  const st = r.statements;
+  $("statement-note").textContent = `Fundamentals come from each company's latest downloaded statements.${st.with
+    ? ` In the last scan the periods end between ${st.oldest} and ${st.latest}${st.old ? `; ${plural(st.old, "company has", "companies have")} old statements` : ""}.` : ""}`;
   const notes = [r.query.setups.length
-    ? `${r.matched} match${r.matched === 1 ? "" : "es"}${r.query.nearly ? ` and ${r.nearly} one rule short` : ""}, from ${r.downloaded} of ${r.universe} stocks downloaded.`
-    : `${r.rows.length} stocks listed (${r.matched} match a setup), from ${r.downloaded} of ${r.universe} downloaded.`];
-  if (r.downloaded < r.universe) notes.push(`${r.universe - r.downloaded} not downloaded yet: open Data download.`);
-  if (r.excluded_non_equity || r.excluded_inactive) notes.push(`Left out: ${r.excluded_non_equity} indexes or ETFs, ${r.excluded_inactive} with no recent prices.`);
+    ? `${plural(r.matched, "match", "matches")}${r.query.nearly ? ` and ${r.nearly} one rule short` : ""}, from ${r.downloaded} of ${plural(r.universe, "stock")} downloaded.`
+    : `${plural(r.rows.length, "stock")} listed (${r.matched} ${r.matched === 1 ? "matches" : "match"} a setup), from ${r.downloaded} of ${r.universe} downloaded.`];
+  if (r.downloaded < r.universe) notes.push(`${r.universe - r.downloaded} not downloaded yet.`);
+  if (r.excluded_non_equity || r.excluded_inactive) notes.push(`Left out: ${plural(r.excluded_non_equity, "index or ETF", "indexes or ETFs")}, ${r.excluded_inactive} with no recent prices.`);
   if (r.excluded_na) notes.push(`${r.excluded_na} left out because a filtered value is N/A.`);
-  if (r.missing_fundamentals) notes.push(`${r.missing_fundamentals} have no fundamentals downloaded.`);
+  if (r.missing_fundamentals) notes.push(`${r.missing_fundamentals} ${r.missing_fundamentals === 1 ? "has" : "have"} no fundamentals downloaded.`);
   say($("screen-msg"), notes.join(" "));
   const asOf = el("p", `Closes of ${Object.entries(r.rs_dates).map(([m, d]) => `${m} ${d}`).join(", ") || "N/A"}. Last completed session: ${Object.entries(r.expected).map(([m, d]) => `${m} ${d}`).join(", ")}.`, { className: "muted small" });
   const out = [asOf];
-  if (r.stale) out.push(notice(`${r.stale} stocks are missing the latest close${r.query.hide_stale ? " and are hidden" : "; they are flagged and judged on their last session"}. Use Data download to update.`, { tone: "warn" }));
+  if (r.stale) out.push(notice(`${plural(r.stale, "stock is", "stocks are")} missing the latest close${r.query.hide_stale ? " and hidden" : "; flagged and judged on the last session held"}.`, { tone: "warn" }));
+  if (r.downloaded && (r.stale || r.downloaded < r.universe)) {
+    const p = el("p", "", { className: "small" });
+    p.append(dataLink("Download all lists on the Data page"));
+    out.push(p);
+  }
   if (!r.rows.length) {
-    out.push(emptyState(r.downloaded ? "No matches. Loosen a filter, tick Include nearly, or add a list." : "Nothing is downloaded for these lists. Open Data download above.", { title: "No results" }));
+    out.push(r.downloaded ? emptyState("No matches. Loosen a filter, tick Include nearly, or add a list.", { title: "No results" })
+      : emptyState("Nothing is downloaded for these lists. Use Download all lists on the Data page.", { title: "No results", action: toData() }));
     return $("results").replaceChildren(...out);
   }
   const sortBox = select(SORTS.map(([value, label]) => ({ value, label })), order, { onchange: (e) => { order = e.target.value; shown = PAGE; remember(); draw(); $("results").querySelector("select").focus(); } });
@@ -439,10 +453,14 @@ function drawStrength() {
     }
     if (id !== rsRun) return;
     const b = r.benchmark, head = el("p", "", { className: "small" });
-    head.append(`${r.ranked} stocks ranked on price change over ${r.window} sessions to ${r.as_of ?? "N/A"} (dividends excluded). ${b.name}: `, change(b.return_pct),
+    head.append(`${plural(r.ranked, "stock")} ranked on price change over ${r.window} sessions to ${r.as_of ?? "N/A"} (dividends excluded). ${b.name}: `, change(b.return_pct),
       `. Rank is the percentile among all downloaded ${r.market} stocks.${r.missing ? ` ${r.missing} left out: no close on those dates.` : ""}`);
     const out = [head];
-    if (r.as_of && r.as_of < r.expected_session) out.push(notice(`The latest completed session is ${r.expected_session}. Download the latest data to update.`, { tone: "warn" }));
+    if (r.as_of && r.as_of < r.expected_session) {
+      const behind = notice(`The latest completed session is ${r.expected_session}. To update, `, { tone: "warn" });
+      behind.lastChild.append(dataLink("download all lists on the Data page"), ".");
+      out.push(behind);
+    }
     if (b.reason) {
       const n = notice(`Comparison with ${b.name} is N/A: ${b.reason}.`, { tone: "info" });
       n.append(button(`Load ${b.name}`, { onClick: async (e) => {
@@ -452,9 +470,10 @@ function drawStrength() {
       } }));
       out.push(n);
     }
+    if (!r.ranked) return body.replaceChildren(emptyState(`No ${r.market} prices are downloaded yet. Use Download all lists on the Data page.`, { action: toData() }));
     out.push(dataTable({
       label: "Relative strength", rows: r.items, pageSize: PAGE, key: (i) => i.symbol,
-      href: (i) => ctx.href("chart", i.symbol), empty: "Nothing is downloaded for this market. Use Data download on the Setups tab.",
+      href: (i) => ctx.href("chart", i.symbol), empty: "No ranked stocks in this sector.",
       columns: [
         { key: "symbol", label: "Ticker", cell: (i) => [el("b", i.symbol), el("small", i.name ?? "")], value: (i) => i.symbol },
         { key: "rank", label: "Rank", numeric: true, priority: 1, cell: (i) => i.rank == null ? "N/A" : num(i.rank, 0), value: (i) => i.rank },
@@ -474,22 +493,15 @@ function create() {
   const box = el("div");
   $ = build(box, MARKUP);
   form = $("screen-form");
+  narrow.addEventListener("change", () => { if (!narrow.matches) $("controls").open = true; });
   $("head").append(pageHeader("Scanner"));
   $("view-tabs").append(tabs([{ value: "setups", label: "Setups" }, { value: "rs", label: "Relative strength" }], "setups", (v) => {
     history.replaceState(null, "", ctx.href("screener", null, v === "rs" ? { view: "rs" } : null));
     showView(v);
     if (v === "rs" && options) drawStrength();
   }, { label: "Scanner views" }));
-  bar = progressBar("Download progress");
-  $("scan-bar").append(bar);
   $("setup-checks").append(check("Pullback", { name: "setups", value: "pullback" }), check("Breakout", { name: "setups", value: "breakout" }),
     check("Include nearly (one rule short)", { name: "nearly" }), check("Uptrend only", { name: "uptrend" }), check("Hide stale", { name: "hide_stale" }));
-  $("scan-btn").onclick = async () => {
-    const lists = readForm().lists;
-    if (!lists.length) return say($("scan-msg"), "Tick at least one list under Filters.", true);
-    try { await ctx.api("/scan", send("POST", { lists })); $("scan-bar").hidden = false; pollScan(); } catch (e) { say($("scan-msg"), e.message, true); }
-  };
-  $("scan-stop").onclick = () => ctx.api("/scan", { method: "DELETE" }).catch((e) => say($("scan-msg"), e.message, true));
   form.onsubmit = (e) => { e.preventDefault(); shown = PAGE; open.clear(); remember(); scan(); };
   $("clear").onclick = () => { writeForm(defaults); filterId = null; shown = PAGE; open.clear(); remember(); drawFilters(); scan(); };
   return box;

@@ -1,6 +1,7 @@
 """Joins prices, technicals and fundamentals into rows. Shared by every feature that shows a ticker."""
 import json
 from datetime import date
+from functools import lru_cache
 
 from . import bars as bars_mod, market_clock as clock, metrics, settings as settings_mod, technicals
 from .data import inactive_note, is_inactive
@@ -8,6 +9,10 @@ from .listings import LISTS, UNIVERSE, market_of
 from .providers.base import NotFound, ProviderError
 from .scan import Scan
 from .symbols import calendar_code, tradingview_url
+
+
+# Stored documents parsed once per content, so a new download is read afresh. Callers must not change them.
+parsed = lru_cache(maxsize=4096)(json.loads)
 
 
 class Research:
@@ -72,12 +77,12 @@ class Research:
         """Rows from downloaded data only; never touches the network for prices or statements."""
         with self.db.connect() as con:
             metas = {r["symbol"]: dict(r) for r in con.execute("SELECT * FROM series_meta") if r["symbol"] in symbols}
-            snaps = {r["symbol"]: json.loads(r["value"]) for r in con.execute("SELECT * FROM snapshots")
+            snaps = {r["symbol"]: parsed(r["value"]) for r in con.execute("SELECT * FROM snapshots")
                      if r["symbol"] in metas
                      and r["version"] == f"{technicals.VERSION}|{metas[r['symbol']]['fetched_at']}"}
-            docs = {r["key"][11:]: json.loads(r["value"]) for r in
+            docs = {r["key"][11:]: parsed(r["value"]) for r in
                     con.execute("SELECT key, value FROM kv_cache WHERE key LIKE 'statements:%'")}
-            gone = {r["key"][8:]: json.loads(r["value"]).get("gone_at") for r in
+            gone = {r["key"][8:]: parsed(r["value"]).get("gone_at") for r in
                     con.execute("SELECT key, value FROM kv_cache WHERE key LIKE 'history:%'")}
         fx, settings, expected = self._fx(), settings_mod.load(self.db), {}
         rows = []

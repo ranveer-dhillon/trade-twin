@@ -544,3 +544,10 @@ def test_replay_answers_the_request_in_which_a_trade_closes(env, way):
         assert isinstance(v["totals"]["wins"], int) and v["totals"]["trades"] == 1
     else:
         assert way != "sell"
+
+
+def test_counts_in_notes_read_as_singular_or_plural():
+    from app.routes.backtests import plural
+    assert plural(1, "trade") == "1 trade" and plural(3, "trade") == "3 trades"
+    assert plural(1, "ticker has", "tickers have") == "1 ticker has"
+    assert plural(0, "ticker has", "tickers have") == "0 tickers have"

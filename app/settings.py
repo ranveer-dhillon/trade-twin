@@ -1,7 +1,9 @@
 import json
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+MAX_ACCOUNT = 10_000_000_000
 
 
 class Settings(BaseModel):
@@ -20,11 +22,23 @@ class Settings(BaseModel):
     use_fallback_provider: bool = True
     history_years: int = Field(5, ge=2, le=20)
 
+    @field_validator("account_size")
+    @classmethod
+    def _plausible(cls, v):
+        if v is not None and v > MAX_ACCOUNT:
+            raise ValueError(f"Account size must be {MAX_ACCOUNT:,} or less.")
+        return v
+
 
 def load(db) -> Settings:
     with db.connect() as con:
         row = con.execute("SELECT value FROM settings WHERE key='settings'").fetchone()
-    return Settings(**json.loads(row["value"])) if row else Settings()
+    if not row:
+        return Settings()
+    stored = json.loads(row["value"])
+    if (stored.get("account_size") or 0) > MAX_ACCOUNT:  # saved before there was a limit
+        stored["account_size"] = None
+    return Settings(**stored)
 
 
 def save(db, settings: Settings):

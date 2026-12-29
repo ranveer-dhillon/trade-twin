@@ -31,7 +31,7 @@ export async function mount(root, params, ctx) {
   const number = (name, props) => input({ name, type: "number", step: "any", ...props });
   $("account").append(
     field("Account currency", select(["CAD", "USD"], null, { name: "account_currency" })),
-    field("Account size", number("account_size", { min: 1, placeholder: "Not set" })),
+    field("Account size", number("account_size", { min: 1, max: 10_000_000_000, placeholder: "Not set" })),
     field("Risk per trade (%)", number("risk_per_trade_pct", { min: 0.01, max: 10, required: true })),
     field("Usual holding period (trading sessions)", number("holding_sessions", { min: 1, max: 250, step: 1, required: true }), { hint: "Plans warn when earnings fall inside it." }));
   $("markets").append(
@@ -44,13 +44,29 @@ export async function mount(root, params, ctx) {
     field("Years of history", number("history_years", { min: 2, max: 20, step: 1, required: true })));
   for (const id of ["account", "setups", "prices"]) $(id).style.cssText = "display:grid;gap:var(--s3)";
 
-  form.onsubmit = async (e) => {
-    e.preventDefault();
+  // What the form showed when last filled: only fields changed since then are sent.
+  let shown = {};
+  const read = () => {
     const f = new FormData(form), out = { account_currency: f.get("account_currency"), price_provider: f.get("price_provider"), use_fallback_provider: f.has("use_fallback_provider") };
     LISTS.forEach((k) => out[k] = f.getAll(k));
     ["account_size", "risk_per_trade_pct", "holding_sessions", "breakout_volume_multiple", "history_years"].forEach((k) => out[k] = f.get(k) === "" ? null : +f.get(k));
+    return out;
+  };
+  const fill = (s) => {
+    for (const [k, v] of Object.entries(s)) {
+      if (LISTS.includes(k)) form.querySelectorAll(`[name=${k}]`).forEach((c) => c.checked = v.includes(c.value));
+      else if (!form.elements[k]) continue;
+      else if (typeof v === "boolean") form.elements[k].checked = v;
+      else form.elements[k].value = v ?? "";
+    }
+    shown = read();
+  };
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const changed = Object.fromEntries(Object.entries(read()).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(shown[k])));
     say($("settings-msg"), "");
-    try { await ctx.api("/settings", send("PUT", out)); say($("settings-msg"), "Saved."); }
+    try { fill(await ctx.api("/settings", send("PATCH", changed))); say($("settings-msg"), "Saved."); }
     catch (err) { say($("settings-msg"), err.message, true); }
   };
 
@@ -59,13 +75,7 @@ export async function mount(root, params, ctx) {
   async function load() {
     $("settings-state").replaceChildren(loading("Loading settings", 5));
     try {
-      const s = await ctx.api("/settings");
-      for (const [k, v] of Object.entries(s)) {
-        if (LISTS.includes(k)) form.querySelectorAll(`[name=${k}]`).forEach((c) => c.checked = v.includes(c.value));
-        else if (!form.elements[k]) continue;
-        else if (typeof v === "boolean") form.elements[k].checked = v;
-        else form.elements[k].value = v ?? "";
-      }
+      fill(await ctx.api("/settings"));
       form.hidden = false;
       $("settings-state").replaceChildren();
     } catch (e) { if (!ctx.signal.aborted) $("settings-state").replaceChildren(errorState(e.message, { onRetry: load })); }

@@ -5,3 +5,5 @@
 .bt-job { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin: var(--s3) 0; }
 .bt-job .progress { flex: 1; min-width: 220px; }
 #page-backtest .dt + .dt { margin-top: var(--s4); }
+.bt-notes summary { font-weight: normal; }
+@media (min-width: 761px) { .bt-rules > summary { display: none; } }

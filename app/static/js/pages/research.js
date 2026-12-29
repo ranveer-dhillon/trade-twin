@@ -63,7 +63,8 @@ async function load($, ctx, symbol) {
   }
   const s = r.symbol, out = [];
   const head = el("div", "", { className: "quote-line" });
-  head.append(el("h2", r.name ? `${s} · ${r.name}` : s), el("b", price(r.close, r.currency)), change(r.change_1d, { digits: 1 }),
+  const index = r.kind === "INDEX" || s.startsWith("^");  // points, not money, and nothing to buy
+  head.append(el("h2", r.name ? `${s} · ${r.name}` : s), el("b", price(r.close, index ? null : r.currency)), change(r.change_1d, { digits: 1 }),
     statusBadge(r.status, r.status === "current" ? "Latest close" : r.status === "delayed" ? "Today's bar not finished" : "Stale"));
   out.push(head, sourceLine({ source: "Yahoo Finance (unofficial)", detail: `rules use the completed session of ${r.as_of}`, fetched_at: r.fetched_at }));
   if (r.warning) out.push(notice(r.warning));
@@ -71,7 +72,7 @@ async function load($, ctx, symbol) {
   const actions = el("div", "", { className: "toolbar" });
   const go = (page, text, to) => ctx.pages.has(page) && actions.append(button(text, { href: to }));
   go("chart", "Chart", ctx.href("chart", s));
-  go("plans", "Plan a trade", ctx.href("plans", null, { new: s, entry: r.close }));
+  if (!index) go("plans", "Plan a trade", ctx.href("plans", null, { new: s, entry: r.close }));
   go("alerts", "Set alert", ctx.href("alerts", null, { new: s, price: r.close }));
   go("replay", "Replay", ctx.href("replay", s));
   if (r.tradingview_url) {

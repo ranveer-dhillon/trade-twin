@@ -59,7 +59,8 @@ def router(ctx):
         """(completed downloaded bars, meta); never fetches."""
         cached = ctx.data.cached(symbol)
         if not cached:
-            raise HTTPException(404, f"No prices are downloaded for {symbol}. Open its chart once, then come back.")
+            raise HTTPException(404, f"No prices are downloaded for {symbol}. Use Download all lists "
+                                     "on the Data page, or open its chart once.")
         frame, meta = cached
         frame = bars_mod.completed(frame, symbol, meta["fetched_at"])
         if len(frame) < 2:
@@ -112,7 +113,7 @@ def router(ctx):
         have = [s for s in have if UNIVERSE.get(s, {}).get("market") == body.market]
         if not have:
             raise HTTPException(404, f"No {body.market} ticker has enough downloaded history. "
-                                     "Download a list on the Scanner page.")
+                                     "Use Download all lists on the Data page.")
         symbol = random.choice(have)
         return symbol, *history(symbol)
 

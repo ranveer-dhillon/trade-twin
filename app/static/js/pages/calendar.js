@@ -33,7 +33,7 @@ export function mount(root, params, ctx) {
     say($("msg"), "Looking up your tickers");
     try {
       const r = await ctx.api("/calendar/refresh", { method: "POST", timeout: 120000 });
-      say($("msg"), `Looked up ${r.done} tickers.${r.remaining ? ` ${r.remaining} still to do: press again.` : ""}${r.failed.length ? ` Failed: ${r.failed.map((f) => f.symbol).join(", ")}.` : ""}`, !!r.failed.length);
+      say($("msg"), `${r.done || r.failed.length ? `Looked up ${r.done} ${r.done === 1 ? "ticker" : "tickers"}.` : "Every ticker was looked up in the last day."}${r.remaining ? ` ${r.remaining} still to do: press again.` : ""}${r.failed.length ? ` Failed: ${r.failed.map((f) => f.symbol).join(", ")}.` : ""}`, !!r.failed.length);
       await load();
     } catch (e) { say($("msg"), e.message, true); }
     lookUp.disabled = false;
