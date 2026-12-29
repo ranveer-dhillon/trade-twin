@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Jarvis</title>
+<link rel="stylesheet" href="/jarvis.css">
+</head>
+<body>
+<header>
+  <h1>JARVIS</h1>
+  <label class="pick"><span class="sr">Session</span><select id="sessions"></select></label>
+  <span id="link" class="link" role="status"></span>
+  <button id="voice" type="button" aria-pressed="false">Voice off</button>
+</header>
+<p id="notice" class="notice" role="status" hidden></p>
+<main id="main" hidden>
+  <section class="panel request" aria-label="Your last request"><h2>Your last request</h2><p id="asked"></p></section>
+  <section class="panel roster" aria-label="Agents"><h2>Agents <span id="count"></span></h2><ul id="agents"></ul></section>
+  <section class="core" aria-label="Overview">
+    <svg id="reactor" viewBox="0 0 640 560" role="img" aria-label="Agents around the lead"></svg>
+    <dl id="totals" class="totals"></dl>
+  </section>
+  <section class="panel detail" id="detail" aria-label="Selected agent" tabindex="-1"></section>
+  <section class="panel feed" aria-label="Important events"><h2>Important events</h2><ol id="events"></ol></section>
+</main>
+<footer id="source"></footer>
+<script type="module" src="/jarvis.js"></script>
+</body>
+</html>

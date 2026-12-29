@@ -1,0 +1,81 @@
+:root { --bg: #050b12; --panel: #0a1722; --line: #17394a; --ink: #d9f3ff; --dim: #8fb3c4; --arc: #4fd8ff; --gold: #ffc45c; --bad: #ff8a7a; --ok: #7fe3b0; }
+* { box-sizing: border-box; }
+html { background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+body { margin: 0; min-height: 100vh; font-variant-numeric: tabular-nums; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+h1 { font-size: 20px; font-weight: 600; letter-spacing: .32em; color: var(--arc); }
+h2 { font-size: 14px; font-weight: 600; color: var(--arc); margin-bottom: 8px; }
+h2 span { color: var(--dim); font-weight: 400; }
+h3 { font-size: 14px; font-weight: 600; color: var(--dim); margin: 16px 0 4px; }
+.pick { flex: 1; min-width: 0; }
+select, button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 3px; min-height: 44px; padding: 0 12px; }
+select { width: 100%; max-width: 640px; text-overflow: ellipsis; }
+button { cursor: pointer; }
+button:hover, select:hover { border-color: var(--arc); }
+button[aria-pressed=true] { border-color: var(--arc); color: var(--arc); }
+.link { color: var(--dim); white-space: nowrap; }
+.link.bad { color: var(--bad); }
+.notice { margin: 20px; padding: 16px; border: 1px solid var(--line); background: var(--panel); white-space: pre-line; }
+main { display: grid; gap: 16px; padding: 16px 20px; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr) minmax(320px, 420px); grid-template-areas: "request request request" "roster core detail" "roster feed detail"; align-items: start; }
+main[hidden] { display: none; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 12px 14px; min-width: 0; }
+.request { grid-area: request; } .roster { grid-area: roster; } .core { grid-area: core; min-width: 0; } .detail { grid-area: detail; } .feed { grid-area: feed; }
+.request p { white-space: pre-line; overflow-wrap: anywhere; max-height: 4.5em; overflow: auto; }
+#agents button { display: block; width: 100%; text-align: left; padding: 8px 10px; margin-bottom: 4px; background: none; border-color: transparent; border-left: 3px solid var(--line); }
+#agents button:hover { background: #0e2230; }
+#agents button[aria-current=true] { background: #102a3a; border-left-color: var(--gold); }
+#agents .child { padding-left: 14px; }
+.row { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; }
+.name { overflow-wrap: anywhere; }
+.sub { display: block; color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
+.state { white-space: nowrap; font-size: 13px; }
+.working { color: var(--arc); } .waiting { color: var(--arc); } .finished { color: var(--ok); } .quiet { color: var(--dim); } .asking { color: var(--gold); }
+.failed, .stopped { color: var(--bad); }
+#reactor { display: block; width: 100%; max-height: 560px; }
+#reactor text { fill: var(--ink); font-size: 13px; }
+#reactor .faint { fill: none; stroke: var(--line); }
+#reactor .arc { fill: none; stroke: var(--arc); }
+#reactor .spoke { stroke: var(--line); }
+#reactor .spoke.on { stroke: var(--arc); stroke-dasharray: 4 6; animation: flow 1.2s linear infinite; }
+#reactor .node { cursor: pointer; }
+#reactor .node circle { fill: var(--bg); stroke: currentColor; stroke-width: 2; }
+#reactor .node circle.dot { fill: currentColor; stroke: none; }
+#reactor .node circle.sel { fill: none; stroke: var(--gold); stroke-width: 1.5; }
+#reactor .big { font-size: 34px; font-weight: 600; fill: var(--arc); }
+#reactor .spin { transform-origin: 320px 280px; animation: spin 40s linear infinite; }
+#reactor .spin.back { animation-duration: 26s; animation-direction: reverse; }
+#reactor.still .spin { animation: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes flow { to { stroke-dashoffset: -20; } }
+.totals { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.totals div { padding: 8px 12px; border-left: 1px solid var(--line); }
+.totals div:first-child { border-left: 0; }
+dt { color: var(--dim); font-size: 13px; } dd { font-size: 17px; }
+.detail { max-height: calc(100vh - 32px); overflow: auto; position: sticky; top: 16px; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.clip { max-height: 320px; overflow: auto; }
+details { margin-top: 12px; } summary { cursor: pointer; min-height: 32px; color: var(--dim); }
+.feed li, .steps li { padding: 6px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; overflow-wrap: anywhere; }
+.feed ol { max-height: 420px; overflow: auto; }
+time { color: var(--dim); font-size: 13px; }
+footer { padding: 8px 20px 24px; color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 1180px) {
+  main { grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); grid-template-areas: "request request" "roster core" "roster detail" "feed feed"; }
+  .detail { position: static; max-height: none; }
+}
+@media (max-width: 760px) {
+  header { flex-wrap: wrap; gap: 8px 12px; padding: 10px 12px; }
+  .pick { order: 5; flex-basis: 100%; }
+  .link { margin-left: auto; }
+  main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "request" "core" "roster" "detail" "feed"; padding: 12px; gap: 12px; }
+  #reactor text:not(.big) { display: none; }
+  .totals { grid-template-columns: repeat(2, 1fr); }
+  .totals div:nth-child(odd) { border-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { #reactor .spin, #reactor .spoke.on { animation: none; } }
+code { font: 12px/1.5 ui-monospace, Consolas, monospace; }
+@media (min-width: 761px) { .roster { max-height: calc(100vh - 32px); overflow: auto; position: sticky; top: 16px; } }
