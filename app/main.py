@@ -178,6 +178,18 @@ def create_app(data_dir=config.DATA_DIR, providers=None, now=None, statements=No
     def row(raw: str):
         return research.row(symbol_or_422(raw))
 
+    @app.get("/api/home")
+    def home():
+        return research.home()
+
+    @app.get("/api/quote/{raw}")
+    def quote(raw: str):
+        """Price summary only, for indexes, which have no fundamentals."""
+        symbol = symbol_or_422(raw)
+        snap, meta = research.snapshot(symbol)
+        return {**snap, "symbol": symbol, "status": meta["status"], "warning": meta["warning"],
+                "fetched_at": meta["fetched_at"], "provider": meta["provider"]}
+
     @app.get("/api/watchlist")
     def watchlist():
         with db.connect() as con:

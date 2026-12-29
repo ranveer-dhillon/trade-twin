@@ -1,5 +1,6 @@
 import { $, api, compact, css, el, fmt, num, priceDigits, say, send, table, tickerLink, when } from "./util.js";
 import { loadScreener, loadWatchlist, isWatched, toggleWatch } from "./lists.js";
+import { loadHome } from "./home.js";
 const LC = window.LightweightCharts;
 
 // ---- chart ----
@@ -245,10 +246,10 @@ async function loadFx() {
 }
 
 // ---- navigation ----
-const PAGES = { chart: null, watchlist: loadWatchlist, screener: loadScreener, settings: loadSettings, sources: loadSources };
+const PAGES = { home: loadHome, chart: null, watchlist: loadWatchlist, screener: loadScreener, settings: loadSettings, sources: loadSources };
 function route() {
   const [name, arg] = location.hash.slice(1).split("/");
-  const page = name in PAGES ? name : "chart";
+  const page = name in PAGES ? name : "home";
   document.querySelectorAll("main > section").forEach((s) => s.hidden = s.id !== "page-" + page);
   document.querySelectorAll("nav a").forEach((a) => a.hash === "#" + page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   PAGES[page]?.();

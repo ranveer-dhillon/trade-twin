@@ -37,3 +37,13 @@ def bar_is_complete(code, bar_date, fetched_at) -> bool:
     if not cal.is_session(day):
         return True
     return _ts(fetched_at) >= cal.session_close(day) + SETTLE
+
+
+def session_status(code, now) -> dict:
+    """Whether the exchange is trading right now, and when that next changes (UTC)."""
+    cal, now = calendar(code), _ts(now)
+    day = cal.date_to_session(now.tz_convert(cal.tz).normalize().tz_localize(None), "next")
+    if now >= cal.session_close(day):
+        day = cal.next_session(day)
+    is_trading = now >= cal.session_open(day)
+    return {"open": is_trading, "changes_at": (cal.session_close(day) if is_trading else cal.session_open(day)).isoformat()}

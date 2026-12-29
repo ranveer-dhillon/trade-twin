@@ -98,3 +98,9 @@ Newest milestone last. Terms were checked 2026-12-29.
 - yfinance and the direct endpoint returned the same prices and 12-month dividends for AAPL, SHOP.TO and RY.TO.
 - **Not verified live:** forward P/E, PEG, estimate revisions and short interest. Yahoo refused this machine a session
   token, so only the N/A path was seen live. Their calculations are tested with made-up inputs.
+
+# Home page (added on request after Milestone 2)
+- Uses only what Milestones 1 and 2 provide. Breadth, sector rotation, rates and market regime stay in Milestone 4,
+  and the morning brief in Milestone 6.
+- Setups are ordered by average value traded. That is a liquidity order, not a quality ranking.
+- Index moves are not coloured good or bad, because a rising VIX is not good news.

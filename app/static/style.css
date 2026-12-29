@@ -15,7 +15,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
 header { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
-nav { display: flex; gap: 16px; }
+nav { display: flex; flex-wrap: wrap; gap: 0 16px; }
 nav a { color: var(--muted); text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent; }
 nav a[aria-current] { color: var(--text); border-color: var(--accent); }
 #fx { margin-left: auto; font-size: 13px; }
@@ -40,7 +40,7 @@ button { cursor: pointer; } form > button, .row > button { background: var(--acc
 .legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: middle; border-radius: 2px; }
 #chart { height: 640px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 8px 32px; }
-.cols > section { min-width: 0; } details { margin-top: 22px; }
+.cols > * { min-width: 0; } details { margin-top: 22px; }
 .scroll { overflow-x: auto; max-height: 460px; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -73,3 +73,8 @@ button:disabled { opacity: .5; cursor: default; }
 progress { width: 100%; accent-color: var(--accent); }
 .sort { background: none; border: 0; padding: 0; font-weight: 600; text-align: inherit; }
 #screen-table thead th, #watch-table thead th { position: sticky; top: 0; background: var(--bg); z-index: 1; }
+.brand { font-weight: 700; color: var(--text); text-decoration: none; }
+#home-search { margin-top: 12px; } #home-ticker { width: 270px; } #page-home h3 { font-size: 14px; margin: 12px 0 2px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.tile { display: grid; gap: 2px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; color: var(--text); text-decoration: none; font-variant-numeric: tabular-nums; }
+.tile:hover { border-color: var(--accent); } .tile > span:first-child { color: var(--muted); font-size: 13px; } .tile b { font-size: 20px; }

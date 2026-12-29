@@ -9,13 +9,30 @@
 </head>
 <body>
 <header>
-  <strong>Swingdesk</strong>
+  <a class="brand" href="#home">Swingdesk</a>
   <nav aria-label="Pages">
-    <a href="#chart">Chart</a><a href="#watchlist">Watchlist</a><a href="#screener">Screener</a><a href="#settings">Settings</a><a href="#sources">Data sources</a>
+    <a href="#home">Home</a><a href="#chart">Chart</a><a href="#watchlist">Watchlist</a><a href="#screener">Screener</a><a href="#settings">Settings</a><a href="#sources">Data sources</a>
   </nav>
   <span id="fx" class="muted"></span>
 </header>
 <main>
+<section id="page-home" hidden>
+  <div class="title-row"><h1>Home</h1><span id="home-markets" class="muted"></span></div>
+  <form id="home-search" class="row">
+    <label class="sr" for="home-ticker">Ticker</label>
+    <input id="home-ticker" placeholder="Go to a ticker, e.g. SHOP.TO" autocomplete="off" spellcheck="false" required>
+    <button>Open chart</button>
+  </form>
+  <p id="home-msg" role="status"></p>
+  <div id="home-indexes" class="tiles"></div>
+  <div class="cols">
+    <section aria-labelledby="home-setups-h"><h2 id="home-setups-h">Setups at the last close</h2><div id="home-setups"></div></section>
+    <div>
+      <section aria-labelledby="home-watch-h"><h2 id="home-watch-h">Watchlist</h2><div id="home-watch" class="scroll"></div></section>
+      <section aria-labelledby="home-trades-h"><h2 id="home-trades-h">Recent trades</h2><div id="home-trades" class="scroll"></div></section>
+    </div>
+  </div>
+</section>
 <section id="page-chart" hidden>
   <form id="ticker-form" class="row">
     <label class="sr" for="ticker">Ticker or company</label>
