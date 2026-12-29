@@ -1,1 +1,5 @@
-.settings { display: grid; gap: 14px; max-width: 560px; margin-top: 12px; }
+.settings { display: grid; gap: var(--s3); max-width: 560px; }
+.settings fieldset { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); display: grid; gap: var(--s2); padding: var(--s3) var(--s4) var(--s4); margin: 0; min-width: 0; }
+.settings legend { font-weight: 650; padding: 0 var(--s1); }
+.settings p { margin: 0; }
+.settings .checks { display: grid; justify-items: start; }

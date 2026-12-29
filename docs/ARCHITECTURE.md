@@ -23,6 +23,9 @@ Change a contract here only through the lead. **Planned** means not built: no st
 | `app/technicals.py`, `indicators.py`, `market_clock.py`, `symbols.py` | Summary of the last bar; indicators; sessions; ticker format |
 | `app/fundamentals.py`, `metrics.py`, `screen.py`, `home.py`, `scan.py` | Feature logic behind the routes of the same subject |
 
+A route module may also define `SOURCES = [(id, use, note)]` for sources it adds; `routes/data_health.py` collects them for the
+Data page. The id is the name used in `source_log`.
+
 Feature logic goes in `app/<feature>.py`; route modules stay thin. Two imports cross owners and must keep working:
 `routes/chart.py` uses `routes.trades.list_executions(db, symbol)`; `routes/screener.py` uses `routes.scan.ScanRequest`.
 `Research` relies on `scan.Scan(research)` having `start(lists)`, `stop` and `state`.
@@ -35,7 +38,8 @@ Feature logic goes in `app/<feature>.py`; route modules stay thin. Two imports c
 | `js/core/registry.js` | `PAGES`, `PANELS`, `EXTENSIONS` name lists. **Only the lead adds entries** |
 | `js/core/router.js` | `parse`, `href(page, arg, query)`, `navigate`, `startRouter` |
 | `js/core/api.js` | `api(path, {method, body, timeout, signal})` (path without `/api`), `send(method, data)`, `ApiError{message,status}` |
-| `js/core/dom.js`, `format.js`, `bus.js` | `el, build, say, table, link, tickerLink, css, loadStyle`; `num, compact, price, fmt, move, when, SETUP`; `bus.on/emit` |
+| `js/core/dom.js`, `format.js`, `bus.js` | `el, build, say, link, tickerLink, css, loadStyle`; `num, compact, price, fmt, when, SETUP`; `bus.on/emit` |
+| `js/core/ui.js` | All shared components: see `docs/DESIGN.md` |
 | `css/tokens.css`, `base.css`, `components.css` | Variables, element defaults, shared pieces (design owner) |
 | `css/pages/<name>.css`, `css/panels/<name>.css` | Loaded when the module exports `styles = true` |
 
@@ -50,6 +54,8 @@ then empty), `signal`, `bus`, `navigate`, `href`, `panels`. Clear timers and glo
 
 **Extension** `js/ext/<name>.js`: `export function start({api, bus, navigate, href, pages})`, once, for palette,
 shortcuts and notifications. Its CSS: `loadStyle("ext/<name>")`.
+
+Every planned module is already in the registry; one that is not built yet is left out with a console error.
 
 Page names: `home chart watchlist screener settings sources` (present); planned `grid compare sectors plans journal
 research calendar backtest replay alerts backup login`.

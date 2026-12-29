@@ -1,15 +1,65 @@
-/* Colour and size variables. Light and dark. */
+/* Design tokens. Reference and rules: docs/DESIGN.md. Light is the default; dark follows the system
+   unless the user chose a theme (data-theme on <html>). The two dark blocks must stay identical. */
 :root {
   color-scheme: light;
-  --bg: #f6f6f5; --surface: #fff; --text: #191919; --muted: #666; --line: #e2e2e0;
-  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s7: #6a4ce2;
-  --up: #008a17; --down: #dc3c3d; --vol: #b9b9b6; --accent: #1b64be;
+  --bg: #f5f5f4; --surface: #fff; --surface-2: #ededeb;
+  --text: #1a1a1a; --muted: #5a5a57;
+  --line: #e0e0dd; --border: #86867f;
+  --accent: #1b64be; --accent-text: #fff; --accent-soft: #e6f0fb;
+  --focus: var(--accent); --backdrop: rgba(0, 0, 0, .45);
+
+  --up: #0b7a1c; --down: #c22f31;
+  --candle-up: #0b8a1f; --candle-down: #d63a3b;
+  --vol: #b9b9b5; --grid: #ebebe8; --crosshair: #6f6f6a;
+  --ma-1: #1b6fcc; --ma-2: #de6e0f; --ma-3: #a8327a;
+  --cmp-1: #1b6fcc; --cmp-2: #de6e0f; --cmp-3: #a8327a; --cmp-4: #b08600; --cmp-5: #6a4ce2; --cmp-6: #00957f;
+  --equity: #1b6fcc; --benchmark: #76766f;
+  --heat-d3: #ee9a9a; --heat-d2: #f4bebe; --heat-d1: #f9dfdf; --heat-0: #ececea; --heat-u1: #daf0dd; --heat-u2: #b0e0b7; --heat-u3: #82cd8f;
+  --seq-1: #e3effc; --seq-2: #c4ddf8; --seq-3: #a0c8f3; --seq-4: #7ab1ee; --seq-5: #5599e6;
+
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs-xs: 11px; --fs-s: 12px; --fs: 13px; --fs-m: 14px; --fs-l: 16px; --fs-xl: 18px;
+  --input-size: 13px; --control-h: 32px;
+  --radius-s: 3px; --radius: 5px;
+  --z-sticky: 2; --z-top: 10; --z-nav: 11; --z-menu: 20; --z-toast: 30;
+  --rail-w: 184px; --top-h: 48px; --bottom-h: 56px;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme=light]) {
     color-scheme: dark;
-    --bg: #101010; --surface: #191919; --text: #efefef; --muted: #9c9c9c; --line: #333;
-    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s7: #9887ef;
-    --up: #0aac23; --down: #eb6263; --vol: #5a5a58; --accent: #6aabf1;
+    --bg: #0f0f0f; --surface: #171717; --surface-2: #222;
+    --text: #ececec; --muted: #a3a3a0;
+    --line: #2c2c2c; --border: #707070;
+    --accent: #6aabf1; --accent-text: #08131f; --accent-soft: #17283b;
+    --backdrop: rgba(0, 0, 0, .65);
+    --up: #35c04c; --down: #f07374;
+    --candle-up: #22ad39; --candle-down: #e85f60;
+    --vol: #4c4c4a; --grid: #262626; --crosshair: #a3a3a0;
+    --ma-1: #3d94ee; --ma-2: #e8772e; --ma-3: #d65db1;
+    --cmp-1: #3d94ee; --cmp-2: #e8772e; --cmp-3: #d65db1; --cmp-4: #b58f00; --cmp-5: #8a70e8; --cmp-6: #00a892;
+    --equity: #3d94ee; --benchmark: #92928d;
+    --heat-d3: #8f3133; --heat-d2: #682a2c; --heat-d1: #452526; --heat-0: #2c2c2c; --heat-u1: #203c27; --heat-u2: #215432; --heat-u3: #1d6b33;
+    --seq-1: #182636; --seq-2: #1b3553; --seq-3: #1d4673; --seq-4: #1f5894; --seq-5: #2168b0;
   }
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #0f0f0f; --surface: #171717; --surface-2: #222;
+  --text: #ececec; --muted: #a3a3a0;
+  --line: #2c2c2c; --border: #707070;
+  --accent: #6aabf1; --accent-text: #08131f; --accent-soft: #17283b;
+  --backdrop: rgba(0, 0, 0, .65);
+  --up: #35c04c; --down: #f07374;
+  --candle-up: #22ad39; --candle-down: #e85f60;
+  --vol: #4c4c4a; --grid: #262626; --crosshair: #a3a3a0;
+  --ma-1: #3d94ee; --ma-2: #e8772e; --ma-3: #d65db1;
+  --cmp-1: #3d94ee; --cmp-2: #e8772e; --cmp-3: #d65db1; --cmp-4: #b58f00; --cmp-5: #8a70e8; --cmp-6: #00a892;
+  --equity: #3d94ee; --benchmark: #92928d;
+  --heat-d3: #8f3133; --heat-d2: #682a2c; --heat-d1: #452526; --heat-0: #2c2c2c; --heat-u1: #203c27; --heat-u2: #215432; --heat-u3: #1d6b33;
+  --seq-1: #182636; --seq-2: #1b3553; --seq-3: #1d4673; --seq-4: #1f5894; --seq-5: #2168b0;
+}
+/* Narrow or touch screens: 44px targets, and 16px inputs so iOS does not zoom on focus. */
+@media (max-width: 760px), (pointer: coarse) {
+  :root { --control-h: 44px; --input-size: 16px; --fs: 14px; --fs-m: 15px; }
 }

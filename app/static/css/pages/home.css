@@ -1,4 +1,4 @@
-#home-search { margin-top: 12px; } #home-ticker { width: 270px; } #page-home h3 { font-size: 14px; margin: 12px 0 2px; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.tile { display: grid; gap: 2px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; color: var(--text); text-decoration: none; font-variant-numeric: tabular-nums; }
-.tile:hover { border-color: var(--accent); } .tile > span:first-child { color: var(--muted); font-size: 13px; } .tile b { font-size: 20px; }
+#home-search > .grow { max-width: 300px; }
+.home-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 var(--s6); align-items: start; }
+.home-cols h3 { margin: var(--s3) 0 var(--s1); }
+@media (max-width: 1100px) { .home-cols { grid-template-columns: minmax(0, 1fr); } }

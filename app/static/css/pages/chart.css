@@ -1,5 +1,15 @@
-#ticker { width: 270px; }
-#provenance { margin: 2px 0 8px; font-size: 13px; }
-.legend { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; font-variant-numeric: tabular-nums; min-height: 40px; }
-.legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: middle; border-radius: 2px; }
-#chart { height: 640px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+#ticker-form > .grow { flex: 0 0 260px; }
+.quote-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); margin-top: var(--s3); }
+.quote-head .price { font-size: var(--fs-xl); font-weight: 650; }
+.quote-head .end { margin-left: auto; display: flex; flex-wrap: wrap; gap: var(--s2); }
+.legend { display: flex; flex-wrap: wrap; gap: 0 var(--s3); margin: 0 0 var(--s1); font-size: var(--fs-s); min-height: 2.9em; align-content: flex-start; }
+#chart { height: clamp(440px, calc(100dvh - 260px), 720px); }
+@media (max-width: 760px) {
+  #ticker-form > .grow { max-width: none; flex: 1 1 0; }
+  #ticker-form > #ranges { flex: 1 0 100%; display: flex; }
+  #ranges > .seg { flex: 1; }
+  #ranges .seg > button { flex: 1; }
+  .legend { min-height: 7.2em; }
+  #chart { height: 62dvh; min-height: 420px; }
+}
+#watch[aria-pressed=true] .icon { fill: currentColor; }

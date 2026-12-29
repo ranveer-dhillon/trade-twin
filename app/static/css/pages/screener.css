@@ -1,7 +1,7 @@
-#screen-table { max-height: 70vh; margin-bottom: 16px; }
-.ranges { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 8px 28px; margin: 8px 0; }
-.range { display: grid; grid-template-columns: 1fr 84px 84px; gap: 6px; align-items: center; font-size: 14px; }
-.range input[type=number] { width: 100%; padding: 4px 8px; }
-.sort { background: none; border: 0; padding: 0; font-weight: 600; text-align: inherit; }
-#screen-table thead th { position: sticky; top: 0; background: var(--bg); z-index: 1; }
-#scan-stop { background: var(--surface); color: var(--text); border-color: var(--line); }
+.ranges { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--s2) var(--s5); margin: var(--s2) 0; }
+.range { display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px; gap: var(--s2); align-items: center; }
+.range > input { width: 100%; }
+#screen-form .toolbar { align-items: end; }
+#scan-bar { margin: var(--s2) 0; }
+.checks { display: flex; flex-wrap: wrap; gap: 0 var(--s4); }
+@media (max-width: 760px) { .range { grid-template-columns: minmax(0, 1fr) 76px 76px; } .checks { flex: 1 0 100%; gap: 0 var(--s3); } }

@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>Swingdesk</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/static/css/tokens.css">
@@ -10,12 +11,22 @@
 <link rel="stylesheet" href="/static/css/components.css">
 </head>
 <body>
-<header>
-  <a class="brand" href="#home">Swingdesk</a>
-  <nav id="nav" aria-label="Pages"></nav>
-  <span id="fx" class="muted"></span>
-</header>
-<main id="view"></main>
+<a class="skip" href="#view">Skip to content</a>
+<nav id="nav" class="rail" aria-label="Pages"><a class="brand" href="#home">Swingdesk</a></nav>
+<div class="shell">
+  <header class="topbar">
+    <a class="brand" href="#home">Swingdesk</a>
+    <div id="global-search"></div>
+    <div class="topbar-end" id="top-actions"></div>
+  </header>
+  <main id="view" tabindex="-1"></main>
+  <footer class="statusbar">
+    <span id="fx"></span>
+    <span>Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView</a> Lightweight Charts™</span>
+    <span>Research only. Swingdesk never places orders.</span>
+  </footer>
+</div>
+<nav id="bottomnav" class="bottomnav" aria-label="Main pages"></nav>
 <script src="/static/vendor/lightweight-charts.standalone.production.js"></script>
 <script type="module" src="/static/js/main.js"></script>
 </body>

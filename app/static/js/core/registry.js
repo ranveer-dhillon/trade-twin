@@ -1,7 +1,10 @@
 // What the app is made of. Each name is a module at ../<folder>/<name>.js. Order is navigation order.
-export const PAGES = ["home", "chart", "watchlist", "screener", "settings", "sources"];
-export const PANELS = ["trades", "fundamentals"];  // sections under the chart
-export const EXTENSIONS = [];  // app-wide features in ../ext/, started once
+export const PAGES = ["home", "calendar", "sectors",
+  "chart", "grid", "compare", "watchlist", "screener", "research",
+  "plans", "journal", "backtest", "replay",
+  "alerts", "settings", "sources", "backup", "login"];
+export const PANELS = ["trades", "news", "fundamentals"];  // sections under the chart
+export const EXTENSIONS = ["palette", "shortcuts", "notify"];  // app-wide features in ../ext/, started once
 
 // A module that fails to load is left out; the rest of the app still works.
 export async function loadModules(folder, names) {

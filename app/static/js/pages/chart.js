@@ -1,40 +1,47 @@
 // Price chart with indicators. Sections under it are panels (see core/registry.js).
 import { send } from "../core/api.js";
-import { build, css, el, loadStyle, say, table } from "../core/dom.js";
-import { compact, num, price, priceDigits, when } from "../core/format.js";
+import { build, css, el, loadStyle, say } from "../core/dom.js";
+import { compact, num, price, priceDigits } from "../core/format.js";
+import { chartTheme, dataTable, errorState, icon as glyph, loading, segmented, sourceLine, statusBadge } from "../core/ui.js";
 
 export const title = "Chart";
 export const nav = "Chart";
+export const group = "Research";
+export const icon = "chart";
 export const styles = true;
 
 const LC = window.LightweightCharts;
 const RANGES = { "3M": 63, "6M": 126, "1Y": 252, "2Y": 504, "All": Infinity };
-const LINES = [["sma20", "SMA 20", "--s1"], ["sma50", "SMA 50", "--s2"], ["sma200", "SMA 200", "--s3"]];
+const LINES = [["sma20", "SMA 20", "--ma-1"], ["sma50", "SMA 50", "--ma-2"], ["sma200", "SMA 200", "--ma-3"]];
 let range = "6M", leave = () => {};
 
 const MARKUP = `
-<form id="ticker-form" class="row">
-  <label class="sr" for="ticker">Ticker or company</label>
-  <input id="ticker" list="matches" placeholder="AAPL, SHOP.TO, BRK.B, ^GSPC" autocomplete="off" spellcheck="false" required>
+<h1 class="sr">Chart</h1>
+<form id="ticker-form" class="toolbar">
+  <div class="grow"><label class="sr" for="ticker">Ticker or company</label>
+    <input id="ticker" list="matches" placeholder="AAPL, SHOP.TO, ^GSPC" autocomplete="off" spellcheck="false" required></div>
   <datalist id="matches"></datalist>
-  <button>Load</button>
-  <span id="ranges" class="seg" role="group" aria-label="Date range"></span>
+  <button class="btn-primary">Load</button>
+  <div id="ranges"></div>
 </form>
-<p id="chart-msg" role="status"></p>
+<div id="chart-msg" role="status"></div>
+<div id="chart-state"></div>
 <div id="chart-body" hidden>
-  <div class="title-row">
-    <h1 id="chart-title"></h1><span id="last-price" class="price"></span>
-    <span id="badge" class="badge"></span>
-    <button id="watch" type="button"></button>
-    <a id="tv" target="_blank" rel="noopener noreferrer">Open in TradingView ↗</a>
+  <div class="quote-head">
+    <h2 id="chart-title"></h2><span id="last-price" class="price"></span>
+    <span id="badge"></span>
+    <div class="end" id="quote-actions">
+      <button id="watch" type="button"></button>
+      <a id="tv" class="btn btn-quiet" target="_blank" rel="noopener noreferrer">TradingView</a>
+    </div>
   </div>
-  <p id="provenance" class="muted"></p>
+  <div id="provenance"></div>
   <div id="legend" class="legend"></div>
-  <div id="chart" role="img" aria-label="Price chart with moving averages, volume, RSI and ATR. The table below has the same values."></div>
-  <p class="muted small">Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView</a> Lightweight Charts™. Hollow candle = closed above its open. Prices are adjusted for splits, not dividends.</p>
+  <div id="chart" class="chart-box" role="img" aria-label="Price chart with moving averages, volume, RSI and ATR. The table below has the same values."></div>
+  <p class="muted small">Hollow candle: closed above its open. Prices are adjusted for splits, not dividends.</p>
   <div class="cols">
     <div id="panel-side"></div>
-    <section><details><summary>Last 30 sessions as a table</summary><div id="table" class="scroll"></div></details></section>
+    <section class="section"><details><summary>Last 30 sessions as a table</summary><div id="table"></div></details></section>
   </div>
   <div id="panel-below"></div>
 </div>`;
@@ -42,6 +49,18 @@ const MARKUP = `
 export async function mount(root, params, ctx) {
   const $ = build(root, MARKUP);
   let current = null, chart = null, loadId = 0, timer;
+  $("tv").append(glyph("external"));
+
+  const sessions = dataTable({
+    label: "Last 30 sessions", key: (b) => b.time,
+    columns: [{ key: "time", label: "Date", cell: (b) => b.time, sortable: false },
+      ...[["open", "Open", 3], ["high", "High", 3], ["low", "Low", 3], ["close", "Close", 1], ["sma20", "SMA 20", 3], ["sma50", "SMA 50", 3], ["sma200", "SMA 200", 3]]
+        .map(([key, label, priority]) => ({ key, label, priority, numeric: true, sortable: false, cell: (b) => num(b[key], priceDigits(b.close)) })),
+      { key: "volume", label: "Volume", numeric: true, sortable: false, cell: (b) => compact(b.volume) },
+      { key: "rsi14", label: "RSI", numeric: true, sortable: false, cell: (b) => num(b.rsi14, 1) },
+      { key: "atr14", label: "ATR", numeric: true, sortable: false, cell: (b) => num(b.atr14, priceDigits(b.close)) }],
+  });
+  $("table").append(sessions);
 
   function drawLegend(bar) {
     const d = priceDigits(bar.close);
@@ -51,34 +70,26 @@ export async function mount(root, params, ctx) {
     };
     $("legend").replaceChildren(item(bar.time, ""), item("O", num(bar.open, d)), item("H", num(bar.high, d)), item("L", num(bar.low, d)), item("C", num(bar.close, d)),
       ...LINES.map(([k, l, c]) => item(l, num(bar[k], d), c)),
-      item("Volume", compact(bar.volume)), item("20-day avg", compact(bar.vol_avg20), "--s7"),
+      item("Volume", compact(bar.volume)), item("20-day avg", compact(bar.vol_avg20), "--cmp-5"),
       item("RSI 14", num(bar.rsi14, 1)), item("ATR 14", num(bar.atr14, d)));
   }
 
   function applyRange() {
     const n = current.bars.length, count = Math.min(RANGES[range], n);
     chart.timeScale().setVisibleLogicalRange({ from: n - count - 0.5, to: n + 2 });
-    [...$("ranges").children].forEach((b) => b.setAttribute("aria-pressed", b.textContent === range));
   }
 
   function drawChart() {
     chart?.remove();
     const { bars, executions } = current, d = priceDigits(bars.at(-1).close);
-    chart = LC.createChart($("chart"), {
-      autoSize: true,
-      layout: { background: { color: css("--surface") }, textColor: css("--muted"), attributionLogo: true,
-        panes: { separatorColor: css("--line"), enableResize: true } },
-      grid: { vertLines: { visible: false }, horzLines: { color: css("--line") } },
-      rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false },
-      crosshair: { mode: LC.CrosshairMode.Normal },
-    });
+    chart = LC.createChart($("chart"), chartTheme());
     const quiet = { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
     const points = (key) => bars.map((b) => b[key] == null ? { time: b.time } : { time: b.time, value: b[key] });
     const line = (key, color, pane, extra = {}) => {
       const s = chart.addSeries(LC.LineSeries, { color: css(color), lineWidth: 2, ...quiet, ...extra }, pane);
       s.setData(points(key)); return s;
     };
-    const up = css("--up"), down = css("--down");
+    const up = css("--candle-up"), down = css("--candle-down");
     const candles = chart.addSeries(LC.CandlestickSeries, {
       upColor: "rgba(0,0,0,0)", borderUpColor: up, wickUpColor: up,
       downColor: down, borderDownColor: down, wickDownColor: down,
@@ -88,15 +99,15 @@ export async function mount(root, params, ctx) {
     LINES.forEach(([key, , color]) => line(key, color, 0));
 
     chart.addSeries(LC.HistogramSeries, { color: css("--vol"), priceFormat: { type: "volume" }, ...quiet }, 1).setData(points("volume"));
-    line("vol_avg20", "--s7", 1, { priceFormat: { type: "volume" } });
-    const rsi = line("rsi14", "--s1", 2, { lastValueVisible: true,
+    line("vol_avg20", "--cmp-5", 1, { priceFormat: { type: "volume" } });
+    const rsi = line("rsi14", "--cmp-1", 2, { lastValueVisible: true,
       autoscaleInfoProvider: () => ({ priceRange: { minValue: 10, maxValue: 90 } }) });
     [70, 30].forEach((level) => rsi.createPriceLine({ price: level, color: css("--muted"), lineWidth: 1, lineStyle: LC.LineStyle.Dashed, axisLabelVisible: false }));
-    line("atr14", "--s1", 3, { lastValueVisible: true, priceFormat: { type: "price", precision: d, minMove: 10 ** -d } });
+    line("atr14", "--cmp-1", 3, { lastValueVisible: true, priceFormat: { type: "price", precision: d, minMove: 10 ** -d } });
     chart.panes().forEach((p, i) => p.setStretchFactor([6, 1.3, 1.5, 1.2][i]));
 
     ["", "Volume, 20-day avg", "RSI 14", "ATR 14"].forEach((text, i) => text && LC.createTextWatermark(chart.panes()[i],
-      { horzAlign: "left", vertAlign: "top", lines: [{ text, color: css("--muted"), fontSize: 12 }] }));
+      { horzAlign: "left", vertAlign: "top", lines: [{ text, color: css("--muted"), fontSize: 11 }] }));
 
     // Pin a weekend or holiday date to the next bar so it is still visible.
     const markers = executions.flatMap((e) => {
@@ -118,7 +129,7 @@ export async function mount(root, params, ctx) {
   async function drawWatch() {
     const symbol = current.meta.symbol, on = await isWatched(symbol).catch(() => false);
     if (current?.meta.symbol !== symbol) return;
-    $("watch").textContent = on ? "★ On watchlist" : "☆ Add to watchlist";
+    $("watch").replaceChildren(glyph("star"), on ? "On watchlist" : "Add to watchlist");
     $("watch").setAttribute("aria-pressed", on);
   }
   $("watch").onclick = async () => {
@@ -136,7 +147,7 @@ export async function mount(root, params, ctx) {
 
   const panels = [];
   for (const [name, panel] of ctx.panels) {
-    const box = el("section", "", { id: "panel-" + name });
+    const box = el("section", "", { id: "panel-" + name, className: "section" });
     $(panel.slot === "side" ? "panel-side" : "panel-below").append(box);
     if (panel.styles) loadStyle(`panels/${name}`);
     try { panels.push([name, panel.create(box, { ctx, snapshot, reload: () => load(current.meta.symbol) })]); }
@@ -145,17 +156,20 @@ export async function mount(root, params, ctx) {
 
   async function load(symbol) {
     const id = ++loadId;
-    say($("chart-msg"), `Loading ${symbol}…`);
+    say($("chart-msg"), "");
+    $("chart-state").replaceChildren(loading(`Loading ${symbol}`, 4));
     let data;
     try { data = await ctx.api("/chart/" + encodeURIComponent(symbol)); }
     catch (e) {
       if (id !== loadId) return;
       current = null; $("chart-body").hidden = true;  // never leave another ticker's chart under an error
-      return say($("chart-msg"), e.message, true);
+      $("chart-state").replaceChildren(...(e.message ? [errorState(e.message, { title: `No chart for ${symbol}`, onRetry: () => load(symbol) })] : []));
+      return;
     }
     if (id !== loadId || ctx.signal.aborted) return;
     current = data;
     const m = data.meta, last = data.bars.at(-1);
+    $("chart-state").replaceChildren();
     $("ticker").value = m.symbol;
     localStorage.setItem("symbol", m.symbol);
     history.replaceState(null, "", ctx.href("chart", m.symbol));
@@ -163,24 +177,17 @@ export async function mount(root, params, ctx) {
     $("chart-body").hidden = false;
     $("chart-title").textContent = m.name ? `${m.symbol} · ${m.name}` : m.symbol;
     $("last-price").textContent = price(last.close, m.currency);
-    $("badge").textContent = { current: "✓ Latest close", delayed: "◷ Session in progress, may be delayed 15+ min", stale: `⚠ Stale: missing ${m.expected_session} close` }[m.status];
-    $("badge").dataset.status = m.status;
+    $("badge").replaceChildren(statusBadge(m.status, { current: "Latest close", delayed: "Session in progress, may be delayed 15+ min", stale: `Stale: missing ${m.expected_session} close` }[m.status]));
     $("tv").hidden = !m.tradingview_url; if (m.tradingview_url) $("tv").href = m.tradingview_url;
-    $("provenance").textContent = `Source: Yahoo Finance via ${m.provider} (unofficial) · last bar ${m.last_bar} · fetched ${when(m.fetched_at)}`;
+    $("provenance").replaceChildren(sourceLine({ source: `Yahoo Finance via ${m.provider} (unofficial)`, detail: `last bar ${m.last_bar}`, fetched_at: m.fetched_at }));
     drawChart(); drawWatch();
     for (const [name, panel] of panels) {
       try { panel.update(data); } catch (e) { console.error(name, e); }
     }
-    $("table").replaceChildren(table(["Date", "Open", "High", "Low", "Close", "SMA 20", "SMA 50", "SMA 200", "Volume", "RSI", "ATR"],
-      data.bars.slice(-30).reverse().map((b) => { const d = priceDigits(b.close); return [b.time, num(b.open, d), num(b.high, d), num(b.low, d), num(b.close, d), num(b.sma20, d), num(b.sma50, d), num(b.sma200, d), compact(b.volume), num(b.rsi14, 1), num(b.atr14, d)]; }), true));
+    sessions.setRows(data.bars.slice(-30).reverse());
   }
 
-  for (const r of Object.keys(RANGES)) {
-    const b = el("button", r, { type: "button" });
-    b.onclick = () => { range = r; if (current) applyRange(); };
-    b.setAttribute("aria-pressed", r === range);
-    $("ranges").append(b);
-  }
+  $("ranges").append(segmented(Object.keys(RANGES), range, (r) => { range = r; if (current) applyRange(); }, { label: "Date range" }));
   $("ticker-form").onsubmit = (e) => { e.preventDefault(); load($("ticker").value); };
   $("ticker").oninput = (e) => {
     if (e.inputType === undefined || e.inputType === "insertReplacementText") return;  // picked from the list
@@ -193,10 +200,8 @@ export async function mount(root, params, ctx) {
     }, 250);
   };
 
-  const dark = matchMedia("(prefers-color-scheme: dark)"), redraw = () => current && drawChart();
-  dark.addEventListener("change", redraw);
-  const offTheme = ctx.bus.on("theme:changed", redraw);
-  leave = () => { dark.removeEventListener("change", redraw); offTheme(); clearTimeout(timer); loadId++; chart?.remove(); chart = null; };
+  const offTheme = ctx.bus.on("theme:changed", () => current && drawChart());
+  leave = () => { offTheme(); clearTimeout(timer); loadId++; chart?.remove(); chart = null; };
 
   await load(params.arg || localStorage.getItem("symbol") || "SPY");
 }

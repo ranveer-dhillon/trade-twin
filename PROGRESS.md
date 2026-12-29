@@ -10,11 +10,11 @@ For whoever picks this up next. Decisions are in `DECISIONS.md`, contracts in `d
 |---|---|---|
 | 1a | Audit, `AUDIT.md` | Done |
 | 1b | Architecture: data models, API contracts, file ownership | Done |
-| 1c | Design tokens and core components | In progress |
-| 2 | Data | Not started |
-| 2 | Multi-ticker and charts | Not started |
+| 1c | Design tokens and core components | Done |
+| 2 | Data | In progress |
+| 2 | Multi-ticker and charts | In progress |
 | 2 | Scanner | Not started |
-| 2 | Trading workflow | Not started |
+| 2 | Trading workflow | In progress |
 | 2 | Research | Not started |
 | 2 | Backtester and replay | Not started |
 | 2 | Usability | Not started |

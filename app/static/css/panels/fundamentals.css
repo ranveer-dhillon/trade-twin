@@ -1,7 +1,6 @@
-.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 4px 32px; }
-.metrics h3 { font-size: 14px; margin: 12px 0 2px; }
-.metrics dl { display: grid; grid-template-columns: 1fr auto; margin: 0; font-size: 14px; }
-.metrics dt, .metrics dd { padding: 4px 0; border-top: 1px solid var(--line); margin: 0; }
-.metrics dd { text-align: right; font-variant-numeric: tabular-nums; max-width: 190px; }
-#peers-btn { margin: 14px 0 6px; }
-tr.me { font-weight: 600; }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 var(--s6); }
+.metrics h3 { margin: var(--s3) 0 var(--s1); }
+.metrics dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin: 0; }
+.metrics dt, .metrics dd { padding: var(--s1) 0; border-top: 1px solid var(--line); margin: 0; }
+.metrics dd { text-align: right; max-width: 190px; padding-left: var(--s3); }
+#peers-btn { margin: var(--s4) 0 var(--s2); }

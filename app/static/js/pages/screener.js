@@ -1,49 +1,51 @@
 import { api, send } from "../core/api.js";
-import { build, el, say, table, tickerLink } from "../core/dom.js";
+import { build, el, say } from "../core/dom.js";
 import { SETUP, fmt } from "../core/format.js";
+import { change, check, dataTable, errorState, loading, pageHeader, progressBar } from "../core/ui.js";
 
-export const title = "Screener";
-export const nav = "Screener";
+export const title = "Scanner";
+export const nav = "Scanner";
+export const group = "Research";
+export const icon = "scan";
 export const styles = true;
 
-const BASE = [["close", "Price", "price"], ["change_1d", "1 day", "%"], ["rsi", "RSI", "n"], ["rel_volume", "Volume ÷ avg", "x"], ["from_high", "From 52w high", "%"], ["market_cap", "Market cap", "money"], ["pe", "P/E", "x"]];
-const trend = (r) => r.uptrend == null ? "N/A" : r.uptrend ? "▲ Up" : "– Not up";
+const BASE = [["close", "Price", "price", 1], ["change_1d", "1 day", "%", 1], ["rsi", "RSI", "n", 2], ["rel_volume", "Volume ÷ avg", "x", 2], ["from_high", "From 52w high", "%", 3], ["market_cap", "Market cap", "money", 3], ["pe", "P/E", "x", 3]];
+const trend = (r) => r.uptrend == null ? "N/A" : r.uptrend ? "Up" : "Not up";
 const MARKUP = `
-<h1>Screener</h1>
-<fieldset class="wide"><legend>1. Data</legend>
-  <div class="row"><span id="scan-lists" class="checks"></span>
+<div id="head"></div>
+<div id="screen-state"></div>
+<details class="panel" id="data-box" open><summary>1. Data</summary>
+  <div class="toolbar"><span id="scan-lists" class="checks"></span>
     <button id="scan-btn" type="button">Download latest data</button><button id="scan-stop" type="button" hidden>Stop</button></div>
-  <progress id="scan-bar" hidden></progress>
+  <div id="scan-bar" hidden></div>
   <p id="scan-msg" role="status" class="small"></p>
-  <p class="muted small">The screener only reads data already downloaded. The first full download takes roughly 15 minutes for both lists; later ones fetch only what is out of date.</p>
-</fieldset>
-<form id="screen-form">
-  <fieldset class="wide"><legend>2. Filters</legend>
-    <div class="row">
-      <span class="checks"><label class="check"><input type="checkbox" name="setups" value="pullback"> Pullback setup</label>
-      <label class="check"><input type="checkbox" name="setups" value="breakout"> Breakout setup</label>
-      <label class="check"><input type="checkbox" name="uptrend"> In an uptrend</label></span>
-      <label>Sector <select name="sector"><option value="">All sectors</option></select></label>
+  <p class="muted small">The scanner only reads data already downloaded. The first full download takes roughly 15 minutes for both lists; later ones fetch only what is out of date.</p>
+</details>
+<form id="screen-form" class="section">
+  <details class="panel" id="filter-box"><summary>2. Filters</summary>
+    <div class="toolbar">
+      <span class="checks" id="setup-checks"></span>
+      <div class="field"><label for="sector">Sector</label><select id="sector" name="sector"><option value="">All sectors</option></select></div>
     </div>
     <div id="ranges-technical" class="ranges"></div>
     <p class="muted small">Prices, value traded and market cap are in each stock's own currency (USD or CAD).</p>
     <details><summary>Fundamental filters</summary><div id="ranges-fundamental" class="ranges"></div></details>
-    <div class="row"><button>Run screen</button><button type="reset" class="plain">Clear filters</button></div>
-  </fieldset>
+  </details>
+  <div class="toolbar"><button class="btn-primary">Run screen</button><button type="reset">Clear filters</button></div>
 </form>
-<p id="screen-msg" role="status"></p>
-<div id="screen-table" class="scroll"></div>
-<details><summary>How setups are defined</summary>
+<div id="screen-msg" role="status"></div>
+<div id="screen-table"></div>
+<details class="section"><summary>How setups are defined</summary>
   <ul class="small">
     <li><b>Uptrend:</b> close above the 200-day average, 50-day above 200-day, and the 50-day higher than 20 sessions ago.</li>
     <li><b>Pullback:</b> in an uptrend, at least 1.5 ATR below the 20-day high, no more than 0.5 ATR above the 20-day average, still at or above the 50-day average, RSI 35 to 60.</li>
     <li><b>Breakout:</b> close above the highest high of the previous 50 sessions and the 50-day average, in the upper half of the day's range, on volume at least your multiple (Settings) of the previous 20-day average.</li>
-    <li>Only completed sessions count. Half-day sessions have low volume, so breakouts on them are usually missed. These rules find candidates; they are not backtested yet (Milestone 5) and are not recommendations.</li>
+    <li>Only completed sessions count. Half-day sessions have low volume, so breakouts on them are usually missed. These rules find candidates; they are not backtested yet and are not recommendations.</li>
   </ul>
 </details>`;
 
 // Built once and re-attached, so filters and results survive leaving the page.
-let dom = null, $, form, options = null, polling = null, last = null, sort = null, visible = false;
+let dom = null, $, form, bar, options = null, polling = null, last = null, sort = null, visible = false;
 const chosenLists = () => [...dom.querySelectorAll("#scan-lists input:checked")].map((c) => c.value);
 
 export async function mount(root) {
@@ -57,12 +59,13 @@ export function unmount() { visible = false; clearTimeout(polling); }
 
 async function load() {
   if (!options) {
+    $("screen-state").replaceChildren(loading("Loading screener options", 2));
     try {
       const [o, settings] = await Promise.all([api("/screener"), api("/settings")]);
       if (options) return pollScan();  // a second visit finished first
       options = o;
-      const check = (value, text, checked) => { const l = el("label", "", { className: "check" }); l.append(el("input", "", { type: "checkbox", value, checked }), " " + text); return l; };
-      $("scan-lists").replaceChildren(...o.lists.map((l) => check(l.key, `${l.label} (${l.count})`, settings.markets.includes(l.market))), check("watchlist", "My watchlist", true));
+      const box = (value, text, checked) => check(text, { value, checked });
+      $("scan-lists").replaceChildren(...o.lists.map((l) => box(l.key, `${l.label} (${l.count})`, settings.markets.includes(l.market))), box("watchlist", "My watchlist", true));
       form.elements.sector.append(...o.sectors.map((s) => el("option", s, { value: s })));
       for (const f of o.fields) {
         const unit = { "%": " (%)", money: " (millions)" }[f.unit] ?? "", scale = f.unit === "money" ? 1e6 : 1;
@@ -73,7 +76,12 @@ async function load() {
         }
         $(f.group === "Technical" ? "ranges-technical" : "ranges-fundamental").append(row);
       }
-    } catch (e) { options = null; return say($("screen-msg"), e.message, true); }
+      $("screen-state").replaceChildren();
+    } catch (e) {
+      options = null;
+      if (e.message) $("screen-state").replaceChildren(errorState(e.message, { onRetry: load }));
+      return;
+    }
   }
   pollScan();
 }
@@ -83,33 +91,39 @@ async function pollScan() {
   let s;
   try { s = await api("/scan"); } catch (e) { return say($("scan-msg"), e.message, true); }
   $("scan-btn").disabled = s.running; $("scan-stop").hidden = !s.running;
-  $("scan-bar").hidden = !s.running; $("scan-bar").max = s.total || 1; $("scan-bar").value = s.done;
+  $("scan-bar").hidden = !s.running; bar.set(s.done, s.total, `${s.done} of ${s.total}`);
   const failed = s.failed.length ? ` ${s.failed.length} had problems: ${s.failed.slice(0, 8).map((f) => f.symbol).join(", ")}${s.failed.length > 8 ? "…" : ""}.` : "";
   if (s.running) { say($("scan-msg"), `${s.done} of ${s.total}, now ${s.current ?? "starting"}.${failed}`); if (visible) polling = setTimeout(pollScan, 1500); }
   else if (s.message) say($("scan-msg"), `${s.message} ${s.done} of ${s.total} processed.${failed}`);
 }
 
 function drawResults() {
-  const used = Object.keys(last.ranges).filter((k) => !BASE.some((b) => b[0] === k)).map((k) => { const f = options.fields.find((x) => x.key === k); return [k, f.label, f.unit]; });
-  const cols = [...BASE, ...used], rows = [...last.rows];
-  if (sort) rows.sort((a, b) => (a[sort.key] == null) - (b[sort.key] == null) || (a[sort.key] - b[sort.key]) * sort.dir);
-  const heads = cols.map(([k, l]) => {
-    const b = el("button", l + (sort?.key === k ? (sort.dir < 0 ? " ▼" : " ▲") : ""), { type: "button", className: "sort" });
-    b.onclick = () => { sort = { key: k, dir: sort?.key === k ? -sort.dir : -1 }; drawResults(); };
-    return b;
-  });
-  const t = table(["Ticker", "Setup", ...cols.map(() => ""), "Trend", "Sector", "Close of"], rows.map((r) => {
-    const name = el("span"); name.append(tickerLink(r.symbol), el("small", r.name ?? ""));
-    return [name, r.setups.map((s) => SETUP[s]).join(", ") || "–", ...cols.map(([k, , u]) => k === "close" || k === "market_cap" ? `${fmt(r[k], u)}${r[k] == null ? "" : " " + (r.currency ?? "")}` : fmt(r[k], u)), trend(r), r.sector ?? "N/A", r.as_of];
-  }), true);
-  heads.forEach((b, i) => { const th = t.tHead.rows[0].cells[i + 2]; th.append(b); if (sort?.key === cols[i][0]) th.ariaSort = sort.dir < 0 ? "descending" : "ascending"; });
-  $("screen-table").replaceChildren(rows.length ? t : el("p", "No matches.", { className: "muted" }));
+  const used = Object.keys(last.ranges).filter((k) => !BASE.some((b) => b[0] === k)).map((k) => { const f = options.fields.find((x) => x.key === k); return [k, f.label, f.unit, 2]; });
+  const show = (k, u) => (r) => k === "change_1d" ? change(r[k], { digits: 1 })
+    : k === "close" || k === "market_cap" ? `${fmt(r[k], u)}${r[k] == null ? "" : " " + (r.currency ?? "")}` : fmt(r[k], u);
+  $("screen-table").replaceChildren(dataTable({
+    label: "Matches", rows: last.rows, sort, onSort: (s) => sort = s, empty: "No matches. Loosen a filter or add a list.",
+    href: (r) => `#chart/${encodeURIComponent(r.symbol)}`,
+    columns: [
+      { key: "symbol", label: "Ticker", cell: (r) => [el("b", r.symbol), el("small", r.name ?? "")], value: (r) => r.symbol },
+      { key: "setups", label: "Setup", cell: (r) => r.setups.map((s) => SETUP[s]).join(", ") || "None", value: (r) => r.setups.join() || null },
+      ...[...BASE, ...used].map(([k, label, u, priority]) => ({ key: k, label, numeric: true, priority, cell: show(k, u), value: (r) => r[k] })),
+      { key: "uptrend", label: "Trend", priority: 3, cell: trend, value: trend },
+      { key: "sector", label: "Sector", priority: 3, cell: (r) => r.sector ?? "N/A", value: (r) => r.sector },
+      { key: "as_of", label: "Close of", value: (r) => r.as_of }],
+  }));
 }
 
 function create() {
   const box = el("div");
   $ = build(box, MARKUP);
   form = $("screen-form");
+  $("head").append(pageHeader("Scanner"));
+  bar = progressBar("Download progress");
+  $("scan-bar").append(bar);
+  $("setup-checks").append(check("Pullback setup", { name: "setups", value: "pullback" }), check("Breakout setup", { name: "setups", value: "breakout" }), check("In an uptrend", { name: "uptrend" }));
+  // Filters start open where there is room.
+  $("filter-box").open = matchMedia("(min-width: 761px)").matches;
   $("scan-btn").onclick = async () => {
     const lists = chosenLists();
     if (!lists.length) return say($("scan-msg"), "Choose at least one list.", true);
@@ -124,7 +138,8 @@ function create() {
       if (i.value === "") return;
       const [key, side] = i.name.split("."); (ranges[key] ??= {})[side] = +i.value * +i.dataset.scale;
     });
-    say($("screen-msg"), "Screening…");
+    say($("screen-msg"), "");
+    $("screen-table").replaceChildren(loading("Screening", 6));
     try {
       const r = await api("/screener", send("POST", { lists, setups: f.getAll("setups"), uptrend: f.has("uptrend"), sectors: f.get("sector") ? [f.get("sector")] : [], ranges }));
       last = { ...r, ranges };
@@ -134,7 +149,7 @@ function create() {
       if (r.excluded_na) notes.push(`${r.excluded_na} left out because a filtered value is N/A.`);
       if (r.missing_fundamentals) notes.push(`${r.missing_fundamentals} have no fundamentals downloaded.`);
       say($("screen-msg"), notes.join(" ")); drawResults();
-    } catch (err) { say($("screen-msg"), err.message, true); $("screen-table").replaceChildren(); }
+    } catch (err) { $("screen-table").replaceChildren(err.message ? errorState(err.message, { title: "The screen did not run", onRetry: () => form.requestSubmit() }) : ""); }
   };
   return box;
 }

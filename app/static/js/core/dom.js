@@ -1,4 +1,5 @@
 // DOM helpers. Remote text goes in through textContent only, never as HTML.
+// Components are in ui.js.
 import { href } from "./router.js";
 
 export const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text ?? "" }, props);
@@ -10,16 +11,8 @@ export function build(root, markup) {
   return (id) => root.querySelector("#" + id);
 }
 
+// A status line. Give the node role="status" so it is announced and takes no space when empty.
 export function say(node, text, error = false) { node.textContent = text; node.classList.toggle("error", error); }
-
-export function table(headers, rows, numeric = false) {
-  const t = el("table"); if (numeric) t.className = "num";
-  const head = t.createTHead().insertRow();
-  headers.forEach((h) => head.append(el("th", h, { scope: "col" })));
-  const body = t.createTBody();
-  rows.forEach((cells) => { const tr = body.insertRow(); cells.forEach((c) => { const td = tr.insertCell(); c instanceof Node ? td.append(c) : td.textContent = c; }); });
-  return t;
-}
 
 export const link = (text, to) => el("a", text, { href: to });
 export const tickerLink = (symbol) => link(symbol, href("chart", symbol));
