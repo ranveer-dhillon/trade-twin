@@ -1,5 +1,6 @@
 """SQLite storage. The schema changes only through the numbered MIGRATIONS below (PRAGMA user_version).
 Never edit a released migration; append a new one. Timestamps are UTC ISO 8601 text, dates YYYY-MM-DD."""
+import os
 import sqlite3
 from contextlib import contextmanager
 
@@ -179,6 +180,7 @@ class DB:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = str(path)
         migrate(self.path)
+        os.chmod(self.path, 0o600)  # other accounts on this computer (no effect on Windows)
 
     @contextmanager
     def connect(self):

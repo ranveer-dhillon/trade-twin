@@ -160,7 +160,9 @@ def refusal(request, auth):
     if not allowed:
         return 400, "Invalid host header"
 
-    # Other websites open in the same browser must not be able to change local data.
+    # Other websites open in the same browser must not be able to start work here or change local data.
+    if request.scope["path"].startswith("/api/") and request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
+        return 403, "Cross-origin request refused"
     origin = request.headers.get("origin")
     if request.method not in ("GET", "HEAD") and origin and urlsplit(origin).netloc.lower() != host.lower():
         return 403, "Cross-origin request refused"

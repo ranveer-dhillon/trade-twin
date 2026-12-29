@@ -38,19 +38,28 @@ def ask(url, path, body=None, timeout=1.5):
         return r.json()
 
 
+def runs_here(entry):
+    """False for Ollama's cloud models: those send the prompt, and so the user's positions, to ollama.com."""
+    return not (entry.get("remote_host") or entry.get("remote_model") or entry["name"].lower().endswith("cloud"))
+
+
 def model():
     """(url, model name, None) or (None, None, why not)."""
     url = local_url()
     if not url:
         return None, None, "OLLAMA_URL does not point at this computer."
     try:
-        names = [m["name"] for m in ask(url, "/api/tags")["models"]]
+        found = ask(url, "/api/tags")["models"]
+        names = [m["name"] for m in found if runs_here(m)]
     except Exception:
         return None, None, "No local model is running."
-    if not names:
-        return None, None, "Ollama is running but has no model installed."
     wanted = os.environ.get("OLLAMA_MODEL")
-    return url, wanted if wanted in names else names[0], None
+    if wanted and wanted not in names:
+        return None, None, f"OLLAMA_MODEL is {wanted}, which is not a model installed on this computer."
+    if not names:
+        return None, None, "Ollama is running but only has cloud models, which are not used." if found \
+            else "Ollama is running but has no model installed."
+    return url, wanted or names[0], None
 
 
 def facts(brief):

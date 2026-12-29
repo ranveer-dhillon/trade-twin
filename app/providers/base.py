@@ -1,4 +1,5 @@
 """Price provider contract. To swap data vendors, implement `daily` and register it."""
+import unicodedata
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -65,3 +66,8 @@ def clean(df: pd.DataFrame, symbol: str) -> pd.DataFrame:
     if df.empty:
         raise NotFound(f"No daily prices for {symbol}")
     return df
+
+
+def plain(text):
+    """ASCII version of a header value ("Zoé" becomes "Zoe"): HTTP headers cannot carry anything else."""
+    return unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().strip()

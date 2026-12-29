@@ -3,7 +3,7 @@ import os
 
 import httpx
 
-from .base import ProviderError
+from .base import ProviderError, plain
 
 
 def _get(url, headers=None):
@@ -31,7 +31,7 @@ def boc_rates():
 
 def sec_tickers():
     """SEC's ticker directory: US-registered companies only, so no TSX-only names."""
-    ua = os.environ.get("SEC_USER_AGENT")
+    ua = plain(os.environ.get("SEC_USER_AGENT"))
     try:
         data = _get("https://www.sec.gov/files/company_tickers.json",
                     {"User-Agent": ua or "swingdesk personal research tool"})

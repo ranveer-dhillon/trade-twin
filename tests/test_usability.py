@@ -514,3 +514,43 @@ def test_yahoo_quotes_keep_us_and_tsx_listings():
     got = search.parse_quotes([q("SHOP.TO", "TOR"), q("SHOP", "NMS"), q("SHOP.NE", "NEO"), q("SHOP.MX", "MEX"),
                                q("^GSPC", "SNP", "INDEX"), q("BTC-USD", "CCC", "CRYPTOCURRENCY"), "junk"])
     assert [s for s, *_ in got] == ["SHOP.TO", "SHOP", "^GSPC"]
+
+
+@pytest.mark.parametrize("change", [
+    "UPDATE executions SET price = 9e999", "UPDATE executions SET date = 'garbage'",
+    "UPDATE executions SET shares = 1e300", "UPDATE watchlist_items SET added_at = 'never'",
+    "INSERT INTO ui_state VALUES ('x', x'00ff', '2026-01-01T00:00:00+00:00')"])
+def test_values_that_would_break_pages_are_refused(tmp_path, change):
+    e = setup_env(tmp_path / "data", frame([100] * 40))
+    seed(e)
+    e.http.post("/api/watchlist", json={"symbol": "AAPL"})
+    good = download(e, tmp_path, "good.db").read_bytes()
+    before = snapshot(e)
+    r = upload(e, make(tmp_path, "bad.db", change, base=good))
+    assert r.status_code == 422, r.text
+    assert snapshot(e) == before
+    assert upload(e, good).status_code == 200
+
+
+def test_cloud_models_are_never_used(monkeypatch):
+    from app.routes import brief
+    local, cloud = {"name": "llama3.2:3b"}, {"name": "gpt-oss:120b-cloud"}
+    remote = {"name": "renamed", "remote_host": "https://ollama.com:443"}
+    monkeypatch.delenv("OLLAMA_URL", raising=False)
+
+    def with_models(*models, wanted=None):
+        monkeypatch.setattr(brief, "ask", lambda *a, **k: {"models": list(models)})
+        monkeypatch.setenv("OLLAMA_MODEL", wanted or "")
+        return brief.model()
+    assert with_models(cloud, remote, local)[1] == "llama3.2:3b"
+    assert with_models(cloud, remote)[:2] == (None, None)
+    assert with_models(cloud, local, wanted=cloud["name"])[0] is None
+    assert with_models(local, wanted="typo")[0] is None
+
+
+def test_odd_input_and_other_websites_are_refused(tmp_path):
+    e = setup_env(tmp_path / "data", frame([100] * 40))
+    assert e.http.get("/api/chart/A%0AB").status_code == 422
+    assert e.http.delete("/api/executions/" + "9" * 23).status_code == 422
+    for site, status in (("cross-site", 403), ("same-site", 403), ("same-origin", 200), ("none", 200)):
+        assert e.http.get("/api/settings", headers={"Sec-Fetch-Site": site}).status_code == status

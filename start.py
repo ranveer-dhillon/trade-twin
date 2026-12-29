@@ -140,6 +140,9 @@ def main():
                  .format(*OLDEST, *sys.version_info[:2]))
     if Path(sys.prefix).resolve() != VENV.resolve():
         python = bootstrap()
+        if os.name != "nt":  # replace this process, so stopping it stops the server
+            os.chdir(ROOT)
+            os.execv(str(python), [str(python), str(ROOT / "start.py"), *sys.argv[1:]])
         try:
             sys.exit(subprocess.call([str(python), str(ROOT / "start.py"), *sys.argv[1:]], cwd=ROOT))
         except KeyboardInterrupt:

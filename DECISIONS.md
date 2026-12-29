@@ -187,3 +187,11 @@ Newest milestone last. Terms were checked 2026-12-29.
 - Sessions: random token, only its SHA-256 stored; 30 days, 7 idle; a password change ends them.
 - Plain http, no certificate. Private address ranges only; X-Forwarded-For is ignored.
 - Validation errors never repeat what was sent.
+
+## After the security review (2026-12-29)
+- The optional summary never uses Ollama's cloud models, which would send positions off this computer. A misspelled
+  OLLAMA_MODEL turns the summary off instead of picking another model.
+- Restore also checks every value's type, size and date, and runs the app's own exports on the file, before replacing data.
+- API requests started by another website are refused, reads included.
+- The database and safety copies are readable only by the user's own account (macOS and Linux).
+- Accepted: on home Wi-Fi, a hostile device can hold connections open or use up the shared limit of wrong passwords.

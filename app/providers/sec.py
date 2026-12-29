@@ -11,7 +11,7 @@ from datetime import date, timedelta
 
 import httpx
 
-from .base import NotFound, ProviderError, RateLimited
+from .base import NotFound, ProviderError, RateLimited, plain
 
 DATA = "https://data.sec.gov"
 ANONYMOUS = "swingdesk personal research tool"
@@ -39,7 +39,7 @@ def get(path, host=DATA):
         if wait > 0:
             time.sleep(wait)
         _next = time.monotonic() + GAP
-    ua = os.environ.get("SEC_USER_AGENT") or ANONYMOUS
+    ua = plain(os.environ.get("SEC_USER_AGENT")) or ANONYMOUS
     try:
         r = httpx.get(host + path, timeout=30, headers={"User-Agent": ua})
         if r.status_code == 404:

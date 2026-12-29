@@ -128,7 +128,9 @@ SWINGDESK_PASSWORD=choose-your-own-words-here
 
 Every device signs in, including this computer. A sign-in lasts 30 days, or 7 days without use. **Sign out** is in
 the menu. Changing the password and restarting signs everyone out. Five wrong passwords make that device wait 15
-minutes. To turn the mode off, set `SWINGDESK_NETWORK=0` and restart.
+minutes, and 20 from all phones and other computers together make them all wait. This computer is never affected. To turn the mode off, set `SWINGDESK_NETWORK=0` and restart.
+
+On macOS and Linux, run `chmod 600 .env` if other people have accounts on the computer.
 
 **Know the risk.** The connection is plain http, so the password and everything on screen travel unencrypted. Use
 it only on a home network you trust, never on public or guest Wi-Fi, and never forward the port on your router.

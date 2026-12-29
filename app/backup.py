@@ -21,9 +21,11 @@ from .settings import Settings
 CACHE_TABLES = ("bars", "series_meta", "snapshots", "news_items", "calendar_events", "source_log",
                 "ticker_health", "fx_rates", "kv_cache")
 OWN_KV = "source = 'backtest'"
-JSON_COLUMNS = (("trade_plans", "targets"), ("journal_entries", "tags"), ("alerts", "condition"),
-                ("ui_state", "value"), ("saved_filters", "query"), ("backtest_runs", "params"),
-                ("backtest_runs", "result"), ("settings", "value"))
+JSON_COLUMNS = (("trade_plans", "targets", "array"), ("journal_entries", "tags", "array"),
+                ("alerts", "condition", "object"), ("ui_state", "value", None), ("saved_filters", "query", "object"),
+                ("backtest_runs", "params", "object"), ("backtest_runs", "result", "object"),
+                ("settings", "value", None))
+JSON_ITEMS = (("trade_plans", "targets", "'integer','real'"), ("journal_entries", "tags", "'text'"))
 KEEP_AUTO, KEEP_SAFETY = 7, 3
 NAME = re.compile(r"(auto-\d{4}-\d{2}-\d{2}|before-restore-\d{8}-\d{6})\.db")
 MAX_UPLOAD = 1024 * 1024 * 1024
@@ -151,6 +153,46 @@ def _check(path):
         raise Refused("The file is damaged and cannot be read.") from None
 
 
+def _check_values(con):
+    """Column types, sizes, dates and JSON shapes: SQLite stores anything anywhere, and a bad value would
+    break pages after the restore."""
+    def refuse(table, column):
+        raise Refused(f"The backup has unreadable saved data ({table}, {column}), so it was not restored.")
+
+    for table in _schema(con):
+        if table == "auth_sessions":  # copied from the running app, not from the file
+            continue
+        for _, column, kind, required, *_ in con.execute(f"PRAGMA main.table_info({table})").fetchall():
+            if kind in ("REAL", "INTEGER"):
+                bad = f"typeof({column}) NOT IN ('integer','real') OR abs({column}) > 1e15"
+            else:
+                bad = f"typeof({column}) <> 'text'"
+                if column == "date" or column.endswith("_date"):
+                    bad += f" OR ({column} <> '' AND date({column}) IS NOT {column})"
+                elif column.endswith("_at"):
+                    bad += f" OR ({column} <> '' AND datetime({column}) IS NULL)"
+            if con.execute(f"SELECT 1 FROM main.{table} WHERE {column} IS NOT NULL AND ({bad}) LIMIT 1").fetchone():
+                refuse(table, column)
+    for table, column, shape in JSON_COLUMNS:
+        wrong = f" OR json_type({column}) <> '{shape}'" if shape else ""
+        if con.execute(f"SELECT 1 FROM main.{table} WHERE NOT json_valid({column}){wrong} LIMIT 1").fetchone():
+            refuse(table, column)
+    for table, column, kinds in JSON_ITEMS:
+        if con.execute(f"SELECT 1 FROM main.{table} t, json_each(t.{column}) j WHERE j.type NOT IN ({kinds}) LIMIT 1").fetchone():
+            refuse(table, column)
+
+
+def _check_readable(staged):
+    """The app's own readers must get through everything before it replaces the live data."""
+    with closing(sqlite3.connect(staged)) as con:
+        con.row_factory = sqlite3.Row
+        try:
+            for what in ("executions", "plans", "journal", "watchlists"):
+                to_csv(*csv_export(con, what))
+        except (ValueError, TypeError, KeyError, AttributeError, ArithmeticError, IndexError):
+            raise Refused(f"The backup's {what} cannot be read, so it was not restored.") from None
+
+
 def _build(upload, live, staged):
     """Fill the fresh database `staged` from `upload`. Returns True if the current prices were kept."""
     db_mod.migrate(str(staged))
@@ -181,9 +223,7 @@ def _build(upload, live, staged):
                     copy("live", table)
         if con.execute("PRAGMA main.foreign_key_check").fetchone():
             raise Refused("The backup has records that point to missing ones, so it was not restored.")
-        for table, column in JSON_COLUMNS:
-            if con.execute(f"SELECT 1 FROM main.{table} WHERE NOT json_valid({column}) LIMIT 1").fetchone():
-                raise Refused(f"The backup has unreadable saved data ({table}), so it was not restored.")
+        _check_values(con)
         try:
             for kind, rule in con.execute("SELECT kind, json_extract(condition, '$.rule') FROM main.alerts"):
                 alerts.rule(kind, json.loads(rule or "null"))
@@ -218,11 +258,13 @@ def restore(db_path, upload, stamp):
             db_mod.migrate(str(upload))  # an older backup gains the newer tables
             _check(upload)
             kept = _build(upload, db_path, staged)
+            _check_readable(staged)
         except sqlite3.Error:
             raise Refused("The backup holds values Swingdesk cannot accept, so it was not restored.") from None
         safety = directory / f"before-restore-{stamp}.db"
         try:
             export(db_path, safety)
+            os.chmod(safety, 0o600)
         except (sqlite3.Error, OSError) as e:
             remove(safety)
             raise Refused(f"Could not save a copy of the current data first, so nothing was restored: {e}") from None

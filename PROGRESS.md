@@ -19,9 +19,9 @@ For whoever picks this up next. Decisions are in `DECISIONS.md`, contracts in `d
 | 2 | Backtester and replay | Done |
 | 2 | Usability | Done |
 | 2 | Home network mode | Done |
-| 3 | QA: every flow, screenshots at 390 and 1440 px in both themes | Not started |
-| 3 | Review: calculations, look-ahead, security, placeholders | Not started |
-| 3 | Fixes and re-check | Not started |
+| 3 | QA: every flow, screenshots at 390 and 1440 px in both themes | In progress |
+| 3 | Review: calculations, look-ahead, security, placeholders | Done |
+| 3 | Fixes and re-check | In progress: security fixed, calculation findings being fixed |
 
 ## Earlier work
 Milestones 1 (data and charts) and 2 (watchlist, fundamentals, screener) and a home page are built and tested.

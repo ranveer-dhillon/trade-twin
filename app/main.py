@@ -63,6 +63,11 @@ def create_app(data_dir=config.DATA_DIR, providers=None, now=None, statements=No
         return JSONResponse({"detail": [{"type": x["type"], "loc": [clean(v) for v in x["loc"]], "msg": clean(x["msg"])}
                                         for x in e.errors()]}, 422)
 
+    @app.exception_handler(OverflowError)
+    @app.exception_handler(UnicodeEncodeError)
+    def unstorable(_, e):
+        return JSONResponse({"detail": "That has a number that is too large or text that cannot be stored."}, 422)
+
     @app.exception_handler(Exception)
     def unexpected(_, e: Exception):
         logging.getLogger(__name__).error("Unhandled error", exc_info=e)
