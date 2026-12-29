@@ -108,6 +108,6 @@ for (const [name, ext] of extensions) {
   try { ext.start({ api, bus, navigate, href, pages }); } catch (e) { console.error(name, e); }
 }
 addEventListener("hashchange", () => { scrollTo(0, 0); mark(); });
-startRouter({ pages, view, ctx: { bus, navigate, href, panels } });
+startRouter({ pages, view, ctx: { bus, navigate, href, panels, pages } });
 mark();
 showRate();

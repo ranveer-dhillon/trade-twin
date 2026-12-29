@@ -46,7 +46,7 @@ Feature logic goes in `app/<feature>.py`; route modules stay thin. Two imports c
 **Page** `js/pages/<name>.js`: `export const title, nav` (label, or `null` to stay out of the menu), `styles?`;
 `export function mount(root, {arg, query}, ctx)`, `unmount?()`. `root` is a new `div#page-<name>` on every navigation;
 query elements inside it, never through `document`. `ctx`: `api` (GETs are cancelled on leaving; the error message is
-then empty), `signal`, `bus`, `navigate`, `href`, `panels`. Clear timers and global listeners in `unmount`.
+then empty), `signal`, `bus`, `navigate`, `href`, `panels`, `pages` (loaded pages by name: check `ctx.pages.has("plans")` before linking). Clear timers and global listeners in `unmount`.
 
 **Panel** `js/panels/<name>.js` (under the chart): `export const slot` (`"side"`|`"below"`), `styles?`,
 `create(box, {ctx, reload, snapshot}) -> {update({meta, bars, executions})}`. `update` runs after each chart load;
