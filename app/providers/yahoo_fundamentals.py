@@ -26,31 +26,46 @@ TYPES = {
 }
 
 
+# Fiscal years; Yahoo keeps four. Debt here includes leases.
+ANNUAL = {
+    "revenue": "EQ2CG_12M", "net_income": "annualNetIncomeCommonStockholders", "eps": "EQ4P8_12M",
+    "gross_profit": "annualGrossProfit", "operating_income": "annualOperatingIncome",
+    "equity": "annualCommonStockEquity", "debt": "annualTotalDebt", "fcf": "annualFreeCashFlow",
+}
+
+
 class YahooStatements:
     def __init__(self, client=None):
         self.client = client or httpx.Client(timeout=20, headers={"User-Agent": "Mozilla/5.0"})
 
     def __call__(self, symbol):
         """{field: [{date, value, currency}, ...]} oldest first; fields with no data are absent."""
+        return self._fetch(symbol, TYPES, 2)
+
+    def annual(self, symbol):
+        """{currency, years: [{end, revenue?, ...}]} oldest first."""
+        return by_year(self._fetch(symbol, ANNUAL, 7))
+
+    def _fetch(self, symbol, types, years):
         now = int(time.time())
         try:
             r = self.client.get(URL + symbol, params={
-                "symbol": symbol, "type": ",".join(TYPES.values()),
-                "period1": now - 2 * 365 * 86400, "period2": now + 86400})
+                "symbol": symbol, "type": ",".join(types.values()),
+                "period1": now - years * 365 * 86400, "period2": now + 86400})
             if r.status_code == 429:
                 raise RateLimited("Yahoo rate limit")
             if r.status_code == 404:
                 raise NotFound(f"Yahoo has no fundamentals for {symbol}")
             r.raise_for_status()
-            return self.parse(r.json())
+            return self.parse(r.json(), types)
         except ProviderError:
             raise
         except Exception as e:
             raise ProviderError(f"{type(e).__name__}: {e}") from e
 
     @staticmethod
-    def parse(payload):
-        fields, out = {v: k for k, v in TYPES.items()}, {}
+    def parse(payload, types=TYPES):
+        fields, out = {v: k for k, v in types.items()}, {}
         for block in payload["timeseries"]["result"] or []:
             kind = block["meta"]["type"][0]
             points = []
@@ -61,6 +76,20 @@ class YahooStatements:
             if points and kind in fields:
                 out[fields[kind]] = sorted(points, key=lambda p: p["date"])
         return out
+
+
+def by_year(fields, years=5):
+    """Turns {field: [points]} into one row per fiscal year end, in one currency."""
+    newest = max((p for points in fields.values() for p in points), key=lambda p: p["date"], default=None)
+    currency = next((p["currency"] for p in reversed(fields.get("revenue") or fields.get("net_income") or [])
+                     if p["currency"]), newest and newest["currency"])
+    rows = {}
+    for field, points in fields.items():
+        for p in points:
+            if p["currency"] in (currency, None):
+                rows.setdefault(p["date"], {"end": p["date"]})[field] = p["value"]
+    ends = sorted(end for end, row in rows.items() if "revenue" in row or "net_income" in row)[-years:]
+    return {"currency": currency, "years": [rows[e] for e in ends]}
 
 
 def _num(v):
@@ -85,6 +114,8 @@ def estimates(symbol):
         return v if isinstance(v, str) else _num(float(v)) if v is not None else None
 
     return {
+        "earnings_at": _num(info.get("earningsTimestampStart")), "earnings_end": _num(info.get("earningsTimestampEnd")),
+        "earnings_estimated": info.get("isEarningsDateEstimate"), "ex_dividend_at": _num(info.get("exDividendDate")),
         "sector": info.get("sector"), "industry": info.get("industry"), "peg": _num(info.get("trailingPegRatio")),
         "short_pct_float": _num(info.get("shortPercentOfFloat")), "days_to_cover": _num(info.get("shortRatio")),
         "short_date": _num(info.get("dateShortInterest")),

@@ -185,6 +185,9 @@ Fundamentals trends, news, filings, calendar, brief
 | GET `/api/filings/{sym}` | | `{items:[{title,form,url,published_at,items?}], source, fetched_at, stale, reason?}` |
 | GET `/api/calendar` | `from, to, kinds?, symbols?` | `{events:[{kind,symbol?,date,time_utc?,title,url?,estimated,source,fetched_at}], stale, warnings[]}` |
 | GET `/api/earnings` | `symbols` (≤500), cached only | `{SYM: {next?, estimated, last?} \| null}` (used by chart, watchlist, scanner) |
+| GET `/api/research/{sym}` | | trend, levels, bull, bear, invalidation, setup rules |
+| POST `/api/calendar/refresh` | | `{done, failed, remaining}` |
+| GET `/api/brief/model`; POST `/api/brief/summary` | | optional local model state / text |
 | GET `/api/brief` | | `{as_of, markets, indexes, macro, movers, setups, watchlist_earnings, positions, events, news, gaps:[reason]}` |
 
 Alerts, backtests, replay, search, backup
@@ -220,7 +223,7 @@ js/core/*`, registry entries. New CSS for a page or panel belongs to its owner.
 | Charts | `routes/{chart,watchlists,compare,levels,ui_state}.py`, `watchlists.py`, `pages/{chart,watchlist,grid,compare}` | S5 S6 L2 L4 (ranges, swipe) |
 | Scanner | `screen.py`, `scanner.py`, `routes/{screener,sectors,filters}.py`, `pages/{screener,sectors}` | S7 B8 B9 P3 L9 (inner scroller) |
 | Trading | `settings.py`, `plans.py`, `journal.py`, `importers.py`, `splits.py`, `routes/{trades,plans,journal,reviews,settings}.py`, `pages/{plans,journal,settings}`, `panels/trades` | S1 F1 |
-| Research | `fundamentals.py`, `metrics.py`, `home.py`, `providers/yahoo_fundamentals.py` and new `providers/{sec,news,events}.py`, `routes/{fundamentals,home,news,calendar,brief}.py`, `pages/{home,research,calendar}`, `panels/{fundamentals,news}` | B5 S3 S8 S9 F2 F3 F4 F5 F6 (exchange time) P4 |
+| Research | `company.py`, `thesis.py`, `fundamentals.py`, `metrics.py`, `home.py`, `providers/yahoo_fundamentals.py` and new `providers/{sec,news,events}.py`, `routes/{fundamentals,home,news,calendar,brief}.py`, `pages/{home,research,calendar}`, `panels/{fundamentals,news}` | B5 S3 S8 S9 F2 F3 F4 F5 F6 (exchange time) P4 |
 | Backtester | `backtest.py`, `replay.py`, `routes/{backtests,replay}.py`, `pages/{backtest,replay}` (draw with `LightweightCharts` and CSS variables) | S4 |
 | Usability | `alerts.py`, `backup.py`, `routes/{search,alerts,backup}.py`, `pages/{alerts,backup}`, `js/ext/{palette,shortcuts,notify}.js`, `css/ext/*` | S2 S10 S11 |
 | Network | `security.py`, `config.py`, `start.py`, `routes/auth.py`, `pages/login`, `README.md`, `.env.example` | S12 B11 B12 P2 |

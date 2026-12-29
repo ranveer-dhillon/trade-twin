@@ -4,3 +4,13 @@
 .metrics dt, .metrics dd { padding: var(--s1) 0; border-top: 1px solid var(--line); margin: 0; }
 .metrics dd { text-align: right; max-width: 190px; padding-left: var(--s3); }
 #peers-btn { margin: var(--s4) 0 var(--s2); }
+.trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--s4) var(--s5); margin-bottom: var(--s3); }
+.trend { margin: 0; min-width: 0; }
+.trend figcaption { font-size: var(--fs-s); color: var(--muted); margin-bottom: var(--s1); }
+.trend ol { display: flex; gap: var(--s1); list-style: none; margin: 0; padding: 0; }
+.trend li { flex: 1; min-width: 0; display: grid; gap: var(--s1); text-align: center; font-size: var(--fs-xs); }
+.trend i { position: relative; display: block; height: 64px; }
+.trend i::after { content: ""; position: absolute; left: 0; right: 0; top: var(--zero); border-top: 1px solid var(--border); }
+.trend b { position: absolute; left: 18%; right: 18%; background: var(--accent); }
+.trend small { color: var(--muted); }
+tr.me { background: var(--accent-soft); }

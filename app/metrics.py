@@ -25,6 +25,10 @@ METRICS = [
     ("days_to_cover", "Short interest, days to cover", "x", "Shareholder"),
 ]
 STATEMENT_MAX_AGE = 200  # days; longer than a half-yearly reporter's gap
+PRICE_BASED = ("market_cap", "pe", "forward_pe", "peg", "ps", "pb", "ev_ebitda", "dividend_yield")
+# Above these a ratio usually says more about a tiny denominator than about the company.
+EXTREME = {"pe": 100, "forward_pe": 100, "peg": 10, "ps": 100, "pb": 50, "ev_ebitda": 100}
+BIG_CHANGE = 200  # percent; growth and revisions beyond this get the small-base note
 
 
 def ok(value, as_of=None, note=None):
@@ -35,8 +39,10 @@ def na(reason):
     return {"value": None, "reason": reason, "as_of": None, "note": None}
 
 
-def compute(st, price, currency, price_date, fx, today, dividends_ttm=None, beta=None, est=None, est_error=None):
-    """st: statements; fx: {currency: CAD per unit}; est: estimates or None."""
+def compute(st, price, currency, price_date, fx, today, dividends_ttm=None, beta=None, est=None, est_error=None,
+            inactive=False):
+    """st: statements; fx: {currency: CAD per unit}; est: estimates or None.
+    inactive: the ticker no longer trades, so nothing is worked out from its last price."""
     out = {}
     newest = max((p[-1]["date"] for p in st.values()), default=None)
     old = newest and (today - date.fromisoformat(newest)).days > STATEMENT_MAX_AGE
@@ -113,7 +119,7 @@ def compute(st, price, currency, price_date, fx, today, dividends_ttm=None, beta
 
     for key, field in (("gross_margin", "gross_profit_ttm"), ("operating_margin", "operating_income_ttm")):
         out[key] = ratio(get(field), revenue, on(field, "revenue_ttm"), 100, "No revenue")
-    out["net_margin"] = ratio(ni, revenue, on("net_income_ttm", "revenue_ttm"), 100, "No revenue")
+    out["net_margin"] = _net_margin(st, ni, revenue, ratio, on)
     out["roe"] = ratio(ni, get("common_equity"), on("net_income_ttm", "common_equity"), 100, "Negative book value")
     if ni is None:
         out["net_margin"] = out["roe"] = na(ni_reason)
@@ -137,7 +143,44 @@ def compute(st, price, currency, price_date, fx, today, dividends_ttm=None, beta
         else ok(100 * dividends_ttm / price, price_date)
     out["beta"] = beta or na("Not calculated")
     out.update(_from_estimates(est, est_error, price, currency, price_date, convert))
+    for key, m in out.items():
+        if m["value"] is None:
+            continue
+        if key in EXTREME and m["value"] > EXTREME[key]:
+            _add_note(m, "Extreme value: the figure it is divided by is small")
+        elif (key.endswith("_growth") or key.startswith("eps_revision")) and abs(m["value"]) >= BIG_CHANGE:
+            _add_note(m, "Large change from a small base")
+    if inactive:
+        for key in PRICE_BASED:
+            out[key] = na("No recent trading, so ratios that use the price are not shown")
     return {key: out[key] for key, *_ in METRICS}
+
+
+def _add_note(metric, text):
+    metric["note"] = f"{metric['note']}. {text}" if metric["note"] else text
+
+
+def _four_quarters(points, end):
+    """Sum of four consecutive quarters ending on `end`, or None."""
+    q = [p for p in points or [] if p["date"] <= end][-4:]
+    if len(q) != 4 or q[-1]["date"] != end:
+        return None
+    if not 260 <= (date.fromisoformat(end) - date.fromisoformat(q[0]["date"])).days <= 290:
+        return None
+    return sum(p["value"] for p in q)
+
+
+def _net_margin(st, ni, revenue, ratio, on):
+    """Profit and revenue must cover the same twelve months: sources often update one before the other."""
+    a, b = st.get("net_income_ttm"), st.get("revenue_ttm")
+    if ni is None or revenue is None or not a or not b or a[-1]["date"] == b[-1]["date"]:
+        return ratio(ni, revenue, on("net_income_ttm", "revenue_ttm"), 100, "No revenue")
+    for end in sorted((a[-1]["date"], b[-1]["date"]), reverse=True):
+        profit = ni if a[-1]["date"] == end else _four_quarters(st.get("net_income_q"), end)
+        sales = revenue if b[-1]["date"] == end else _four_quarters(st.get("revenue_q"), end)
+        if profit is not None and sales is not None:
+            return ratio(profit, sales, end, 100, "No revenue")
+    return na("Trailing profit and revenue cover different periods")
 
 
 def _net_income(st, trailing):

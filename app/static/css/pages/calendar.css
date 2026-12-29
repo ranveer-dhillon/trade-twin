@@ -1,0 +1,3 @@
+.plain { list-style: none; margin: 0; padding: 0; }
+.plain li { padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.plain p { margin: var(--s1) 0 0; }

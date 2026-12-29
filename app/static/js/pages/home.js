@@ -1,7 +1,8 @@
-// A summary that links into the other pages.
-import { build, el, link, say, tickerLink } from "../core/dom.js";
-import { SETUP, fmt, num, price, when } from "../core/format.js";
-import { change, dataTable, emptyState, errorState, loading, pageHeader, section, skeleton, stat, statusBadge } from "../core/ui.js";
+// The market overview from one call, and the morning brief on demand.
+import { build, el, link, loadStyle, tickerLink } from "../core/dom.js";
+import { SETUP, fmt, num, price, priceDigits, when } from "../core/format.js";
+import { button, change, dataTable, emptyState, errorState, loading, notice, pageHeader, section, stat, statusBadge } from "../core/ui.js";
+import { headlineList } from "../panels/news.js";
 
 export const title = "Home";
 export const nav = "Home";
@@ -9,79 +10,58 @@ export const group = "Market";
 export const icon = "home";
 export const styles = true;
 
-const INDEXES = [["^GSPC", "S&P 500"], ["^GSPTSE", "S&P/TSX Composite"], ["^IXIC", "Nasdaq Composite"], ["^VIX", "VIX"]];
-const SHOWN = 6, WATCHED = 8;
-// The full message is shown once at the top; each figure or row stays short.
-const brief = (e) => e.status ? e.message : "Unavailable";
+const SHOWN = 6;
 const symbolCell = (r) => [el("b", r.symbol), el("small", r.name ?? "")];
 const more = (text, to) => { const a = link(text, to); a.className = "more"; return a; };
+const muted = (text) => el("p", text, { className: "muted small" });
+const exchangeTime = (at, zone) => new Date(at).toLocaleString("en-CA", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: zone, timeZoneName: "short" });
+const marketText = (m) => `${m.name} ${m.open ? "open, closes" : "closed, opens"} ${exchangeTime(m.changes_at, m.zone)} (${when(m.changes_at)} here)`;
 
 const MARKUP = `
 <div id="head"></div>
+<div id="markets" class="muted small"></div>
+<div id="brief"></div>
 <form id="home-search" class="toolbar">
   <div class="grow"><label class="sr" for="home-ticker">Ticker</label>
     <input id="home-ticker" placeholder="Go to a ticker, e.g. SHOP.TO" autocomplete="off" spellcheck="false" required></div>
   <button class="btn-primary">Open chart</button>
 </form>
-<div id="home-msg" role="status"></div>
-<div id="home-indexes" class="stats"></div>
-<div class="home-cols">
-  <div id="home-left"></div>
-  <div id="home-right"></div>
-</div>`;
+<div id="overview"></div>`;
 
-export function mount(root, params, ctx) {
-  const $ = build(root, MARKUP);
-  const markets = el("span", "", { className: "muted small" });
-  $("head").append(pageHeader("Home", { actions: markets }));
-  const setups = el("div"), watch = el("div"), trades = el("div");
-  $("home-left").append(section("Setups at the last close", {}, setups));
-  $("home-right").append(section("Watchlist", {}, watch), section("Recent trades", {}, trades));
-  $("home-search").onsubmit = (e) => { e.preventDefault(); ctx.navigate("chart", $("home-ticker").value.trim()); };
-  const failed = (e) => { if (!e.status && e.message) say($("home-msg"), e.message, true); };
-  loadIndexes($, ctx, failed); loadSummary(ctx, markets, setups, trades); loadWatch(ctx, watch, failed);
+const quoteStat = (q, ctx) => {
+  const sub = el("span", q.value == null ? q.reason : `${q.as_of} close `);
+  if (q.status === "stale") sub.append(statusBadge("stale"));
+  const trend = ["sma50", "sma200"].filter((k) => q[k] != null && q.symbol !== "^VIX" && q.symbol.startsWith("^") && !["^TNX", "^IRX"].includes(q.symbol))
+    .map((k) => `${q.value >= q[k] ? "Above" : "Below"} ${k.slice(3)}-day`);
+  if (trend.length) sub.append(el("br"), trend.join(", "));
+  return stat({ label: q.label, value: q.value == null ? "N/A" : q.unit === "%" ? `${num(q.value)}%` : num(q.value, priceDigits(q.value)),
+    change: q.value == null ? undefined : q.change_1d, sub, href: ctx && q.symbol.startsWith("^") ? ctx.href("chart", q.symbol) : null });
+};
+const strip = (items) => { const box = el("div", "", { className: "stats" }); box.append(...items); return box; };
+
+function regimeView(r, breadth) {
+  const box = el("div", "", { className: "regime" });
+  const head = el("p", "");
+  head.append(el("b", r.label), ` ${r.passed} of ${r.of} rules hold.`);
+  if (r.stale) head.append(" ", statusBadge("stale", "Uses old data"));
+  const ul = el("ul", "", { className: "rules" });
+  ul.append(...r.rules.map((x) => {
+    const li = el("li");
+    li.append(el("span", x.ok == null ? "N/A" : x.ok ? "Yes" : "No", { className: "badge" }), el("span", x.label), el("small", x.detail, { className: "muted" }));
+    return li;
+  }));
+  const details = el("details");
+  details.append(el("summary", "Rules and figures"), ul, muted(r.how));
+  box.append(head, details);
+  if (breadth.above_sma200 != null) box.append(muted(`Downloaded stocks above their 200-day average: ${breadth.above_sma200}%. Above 50-day: ${breadth.above_sma50}%. As of ${breadth.as_of}.`));
+  return box;
 }
 
-async function loadIndexes($, ctx, failed) {
-  const box = (symbol, props) => stat({ href: ctx.href("chart", symbol), ...props });
-  const cells = INDEXES.map(([symbol, name]) => box(symbol, { label: name, value: skeleton() }));
-  $("home-indexes").replaceChildren(...cells);
-  for (const [i, [symbol, name]] of INDEXES.entries()) {
-    let next;
-    try {
-      const q = await ctx.api("/quote/" + encodeURIComponent(symbol));
-      const sub = el("span", `${q.as_of} close `);
-      if (q.status === "stale") sub.append(statusBadge("stale"));
-      next = box(symbol, { label: name, value: num(q.close), change: q.change_1d ?? null, sub });
-      next.title = `Yahoo Finance via ${q.provider}, fetched ${when(q.fetched_at)}`;
-    } catch (e) { failed(e); next = box(symbol, { label: name, value: "N/A", sub: brief(e) }); }
-    if (ctx.signal.aborted) return;
-    cells[i].replaceWith(next); cells[i] = next;
-  }
-}
-
-async function loadSummary(ctx, markets, setups, trades) {
-  setups.replaceChildren(loading("Loading setups", 4)); trades.replaceChildren(loading("Loading trades", 2));
-  let h;
-  try { h = await ctx.api("/home"); }
-  catch (e) {
-    if (ctx.signal.aborted) return;
-    const retry = () => loadSummary(ctx, markets, setups, trades);
-    setups.replaceChildren(errorState(e.message, { onRetry: retry })); trades.replaceChildren(errorState(e.message, { onRetry: retry }));
-    return;
-  }
-  markets.textContent = h.markets.map((m) => `${m.name} ${m.open ? "open, closes" : "closed, opens"} ${when(m.changes_at)}`).join(" · ");
-
-  const d = h.data, out = [];
-  const current = d.downloaded - d.stale;
-  const status = el("p", `Checked ${current} of ${d.universe} stocks with current prices. `, { className: "muted small" });
-  if (current < d.universe) status.append(link("Download latest data", ctx.href("screener")));
-  out.push(status);
-  if (current) for (const kind of ["breakout", "pullback"]) {
-    const rows = h.setups[kind];
-    out.push(el("h3", `${SETUP[kind]}s (${rows.length})`));
-    if (!rows.length) { out.push(emptyState(`No ${SETUP[kind].toLowerCase()} setups at the last close.`)); continue; }
-    out.push(dataTable({
+function setupViews(setups, ctx) {
+  return ["breakout", "pullback"].flatMap((kind) => {
+    const rows = setups[kind], name = `${SETUP[kind]}s`;
+    if (!rows.length) return [el("h3", `${name} (0)`), emptyState(`No ${SETUP[kind].toLowerCase()} setups at the last close.`)];
+    const out = [el("h3", `${name} (${rows.length})`), dataTable({
       label: `${SETUP[kind]} setups`, rows: rows.slice(0, SHOWN), href: (r) => ctx.href("chart", r.symbol),
       columns: [
         { key: "symbol", label: "Ticker", cell: symbolCell, value: (r) => r.symbol },
@@ -89,53 +69,151 @@ async function loadSummary(ctx, markets, setups, trades) {
         { key: "change_1d", label: "1 day", numeric: true, priority: 1, cell: (r) => change(r.change_1d, { digits: 1 }), value: (r) => r.change_1d },
         { key: "rsi", label: "RSI", numeric: true, cell: (r) => fmt(r.rsi, "n"), value: (r) => r.rsi },
         { key: "rel_volume", label: "Volume ÷ avg", numeric: true, cell: (r) => fmt(r.rel_volume, "x"), value: (r) => r.rel_volume }],
-    }));
-    if (rows.length > SHOWN) { const p = el("p", "", { className: "small muted" }); p.append(more(`${SHOWN} most traded of ${rows.length}. See all in the scanner`, ctx.href("screener"))); out.push(p); }
-  }
-  out.push(el("p", "Candidates to research, not recommendations. The rules are not backtested yet.", { className: "muted small" }));
-  setups.replaceChildren(...out);
+    })];
+    if (rows.length > SHOWN) out.push(more(`${SHOWN} most traded of ${rows.length}. See all in the scanner`, ctx.href("screener")));
+    return out;
+  });
+}
 
-  trades.replaceChildren(dataTable({
+function overview(h, ctx) {
+  const d = h.data, current = d.downloaded - d.stale;
+  const status = el("p", `Checked ${current} of ${d.universe} stocks with current prices. `, { className: "muted small" });
+  if (current < d.universe) status.append(link("Download latest data", ctx.href("screener")));
+  const watch = h.watchlist.length ? dataTable({
+    label: "Watchlist", rows: h.watchlist, href: (r) => ctx.href("chart", r.symbol),
+    columns: [
+      { key: "symbol", label: "Ticker", cell: (r) => [el("b", r.symbol), el("small", r.as_of ? `${r.as_of} close` : "Not downloaded")] },
+      { key: "close", label: "Price", numeric: true, priority: 1, value: (r) => r.close, cell: (r) => {
+        const box = el("span", price(r.close, r.currency));
+        if (r.status === "stale") box.append(el("br"), statusBadge("stale"));
+        return box;
+      } },
+      { key: "change_1d", label: "1 day", numeric: true, priority: 1, value: (r) => r.change_1d, cell: (r) => change(r.change_1d, { digits: 1 }) },
+      { key: "setups", label: "Setup", value: (r) => r.setups?.join(), cell: (r) => r.setups?.map((s) => SETUP[s]).join(", ") || "None" }],
+  }) : emptyState("No tickers on your watchlist yet.", { action: more("Add tickers", ctx.href("watchlist")) });
+  const trades = dataTable({
     label: "Recent trades", rows: h.trades, key: (t) => t.id, href: (t) => ctx.href("chart", t.symbol),
     empty: "No trades recorded yet. Record entries and exits below any chart.",
     columns: [
-      { key: "symbol", label: "Ticker", cell: (t) => t.symbol },
-      { key: "date", label: "Date" },
+      { key: "symbol", label: "Ticker" }, { key: "date", label: "Date" },
       { key: "side", label: "Type", cell: (t) => t.side === "entry" ? "Entry" : "Exit" },
       { key: "price", label: "Price", numeric: true, priority: 1, cell: (t) => price(t.price) },
       { key: "shares", label: "Shares", numeric: true, cell: (t) => String(t.shares) }],
-  }));
+  });
+  const setups = current ? setupViews(h.setups, ctx) : [emptyState("Setups appear once prices are downloaded and current.")];
+  const cols = el("div", "", { className: "home-cols" });
+  const left = el("div"), right = el("div");
+  left.append(section("Setups at the last close", {}, status, ...setups, muted("Candidates to research, not recommendations.")));
+  const watchBox = section("Watchlist", {}, watch);
+  if (h.watchlist_total > h.watchlist.length) watchBox.append(more(`See all ${h.watchlist_total}`, ctx.href("watchlist")));
+  right.append(section("Market regime", {}, regimeView(h.regime, h.breadth)), watchBox, section("Recent trades", {}, trades));
+  const sectors = el("div", "", { className: "cols" });
+  for (const market of ["US", "TSX"]) {
+    const rows = h.sectors.filter((s) => s.market === market);
+    const part = el("div");
+    part.append(el("h3", market), rows.length ? dataTable({
+      label: `${market} sectors`, rows, key: (r) => r.sector,
+      columns: [{ key: "sector", label: "Sector", cell: (r) => el("b", r.sector) },
+        { key: "change_1d", label: "1 day", numeric: true, priority: 1, value: (r) => r.change_1d, cell: (r) => change(r.change_1d, { digits: 1 }) },
+        { key: "change_20d", label: "20 days", numeric: true, priority: 1, value: (r) => r.change_20d, cell: (r) => change(r.change_20d, { digits: 1 }) }],
+    }) : muted("No downloaded stocks."));
+    sectors.append(part);
+  }
+  cols.append(left, right);
+  return [strip(h.indexes.map((q) => quoteStat(q, ctx))), cols,
+    section("Rates, oil and currency", {}, strip(h.macro.map((q) => quoteStat(q)))),
+    section("Sector moves", { sub: "Median of downloaded stocks" }, sectors)];
 }
 
-async function loadWatch(ctx, box, failed) {
-  box.replaceChildren(loading("Loading watchlist", 3));
-  let items;
-  try { items = await ctx.api("/watchlist"); }
-  catch (e) {
-    if (ctx.signal.aborted) return;
-    failed(e); return box.replaceChildren(errorState(brief(e), { onRetry: () => loadWatch(ctx, box, failed) }));
+/* ---------- morning brief ---------- */
+function briefView(b, model, ctx) {
+  const list = (items, none) => {
+    if (!items.length) return muted(none);
+    const ul = el("ul", "", { className: "brief-list" });
+    ul.append(...items.map((i) => { const li = el("li"); li.append(...[i].flat()); return li; }));
+    return ul;
+  };
+  const pct = (v) => v == null ? "N/A" : `${v > 0 ? "+" : ""}${num(v, 1)}%`;
+  const moved = (rows) => rows.flatMap((r, i) => [i ? ", " : "", tickerLink(r.symbol), ` ${pct(r.change_1d)}`]);
+  const part = (name, ...children) => { const box = el("div"); box.append(el("h3", name), ...children); return box; };
+  const sectors = (market) => b.sectors.filter((s) => s.market === market)
+    .map((s) => `${s.sector} ${pct(s.change_1d)} (20 days ${pct(s.change_20d)})`);
+
+  const out = [muted(`Made ${when(b.made_at)} from data already downloaded. Latest close used: ${b.as_of ?? "none"}. ${b.markets.map(marketText).join(". ")}.`),
+    part("Market regime", regimeView(b.regime, b.breadth)),
+    part("Indexes, rates, oil and currency", strip([...b.indexes, ...b.macro].map((q) => quoteStat(q)))),
+    part("Positions needing attention", list(b.positions.filter((p) => p.reasons.length)
+      .map((p) => [tickerLink(p.symbol), ` ${p.reasons.join(" ")}`]),
+      b.positions.length ? "None of your open positions raised a flag." : "You have no open positions.")),
+    part("Results in the next 14 days (watchlist and holdings)", list(b.watchlist_earnings
+      .map((e) => [tickerLink(e.symbol), ` ${e.date}${e.estimated ? " (estimated)" : ""}${e.held ? ", held" : ""}`]), "None known.")),
+    part("Events in the next 7 days", list(b.events.map((e) => `${e.date} ${e.title}${e.estimated ? " (estimated)" : ""}`), "No known events.")),
+    part("Setups", ...["breakout", "pullback"].map((k) => {
+      const p = el("p", `${SETUP[k]}s: ${b.setups[k].count}. `, { className: "small" });
+      p.append(...moved(b.setups[k].rows));
+      return p;
+    })),
+    part("Biggest moves", ...[["Your tickers", b.movers.yours], ["All downloaded stocks", b.movers.market]].map(([name, m]) => {
+      const p = el("p", `${name}. Up: `, { className: "small" });
+      p.append(...(m.up.length ? moved(m.up) : ["none"]), ". Down: ", ...(m.down.length ? moved(m.down) : ["none"]), ".");
+      return p;
+    })),
+    part("Sectors, median 1-day move", ...["US", "TSX"].map((m) => muted(`${m}: ${sectors(m).join("; ") || "no data"}`))),
+    part("Headlines", b.news.length ? headlineList(b.news) : muted("No recent headlines downloaded.")),
+    part("What is missing", list(b.gaps, "Nothing known to be missing."))];
+
+  const ai = el("div", "", { className: "no-print" });
+  if (model.available) {
+    const result = el("div");
+    const run = button(`Summarise with ${model.model}`, { onClick: async () => {
+      run.disabled = true;
+      result.replaceChildren(loading("The local model is writing", 3));
+      try {
+        const r = await ctx.api("/brief/summary", { method: "POST", timeout: 100000 });
+        result.replaceChildren(el("h3", "Written by a local model, may be wrong"), el("p", r.text, { className: "model-text" }), muted(`Model ${r.model}, running on this computer. Check figures against the brief.`));
+      } catch (e) { result.replaceChildren(errorState(e.message)); }
+      run.disabled = false;
+    } });
+    ai.append(run, result);
+  } else ai.append(muted(`A plain-words summary by a local model is off. ${model.reason} The brief is complete without it.`));
+  return [...out, ai];
+}
+
+export function mount(root, params, ctx) {
+  const $ = build(root, MARKUP);
+  loadStyle("panels/news");
+  const box = $("brief");
+  const showBrief = button("Morning brief", { icon: "file", onClick: open });
+  $("head").append(pageHeader("Home", { actions: showBrief }));
+  $("home-search").onsubmit = (e) => { e.preventDefault(); ctx.navigate("chart", $("home-ticker").value.trim()); };
+
+  async function open() {
+    showBrief.disabled = true;
+    box.replaceChildren(loading("Writing the brief", 6));
+    const close = button("Close brief", { onClick: () => { box.replaceChildren(); delete root.dataset.brief; showBrief.disabled = false; showBrief.focus(); } });
+    try {
+      const [b, model] = await Promise.all([ctx.api("/brief"), ctx.api("/brief/model").catch(() => ({ available: false, reason: "" }))]);
+      const tools = el("div", "", { className: "toolbar no-print" });
+      tools.append(button("Print", { onClick: () => print() }), close);
+      root.dataset.brief = "open";
+      box.replaceChildren(section("Morning brief", {}, tools, ...briefView(b, model, ctx)));
+    } catch (e) {
+      if (ctx.signal.aborted) return;
+      showBrief.disabled = false;
+      box.replaceChildren(errorState(e.message, { onRetry: open }));
+    }
   }
-  if (!items.length) return box.replaceChildren(emptyState("No tickers on your watchlist yet.", { action: more("Add tickers", ctx.href("watchlist")) }));
-  const rows = items.slice(0, WATCHED).map((i) => ({ symbol: i.symbol }));
-  const cell = (show) => (row) => row.r ? show(row.r) : row.error ? "N/A" : skeleton();
-  const table = dataTable({
-    label: "Watchlist", rows, href: (r) => ctx.href("chart", r.symbol),
-    columns: [
-      { key: "symbol", label: "Ticker", cell: (r) => [el("b", r.symbol), el("small", r.error ?? (r.r ? `${r.r.as_of} close` : ""))] },
-      { key: "close", label: "Price", numeric: true, priority: 1, value: (r) => r.r?.close, cell: cell((r) => {
-        const box = el("span", price(r.close, r.currency));
-        if (r.status === "stale") { box.append(el("br"), statusBadge("stale")); }
-        return box;
-      }) },
-      { key: "change_1d", label: "1 day", numeric: true, priority: 1, value: (r) => r.r?.change_1d, cell: cell((r) => change(r.change_1d, { digits: 1 })) },
-      { key: "setups", label: "Setup", value: (r) => r.r?.setups.join(), cell: cell((r) => r.setups.map((s) => SETUP[s]).join(", ") || "None") }],
-  });
-  box.replaceChildren(table);
-  if (items.length > WATCHED) box.append(more(`See all ${items.length}`, ctx.href("watchlist")));
-  for (const row of rows) {
-    try { row.r = await ctx.api("/row/" + encodeURIComponent(row.symbol)); }
-    catch (e) { failed(e); row.error = brief(e); }
-    if (ctx.signal.aborted) return;
-    table.setRows(rows);
+
+  async function load() {
+    const target = $("overview");
+    target.replaceChildren(loading("Loading the market overview", 6));
+    try {
+      const h = await ctx.api("/home");
+      $("markets").textContent = h.markets.map(marketText).join(" · ");
+      target.replaceChildren(...overview(h, ctx));
+    } catch (e) {
+      if (!ctx.signal.aborted) target.replaceChildren(errorState(e.message, { onRetry: load }));
+    }
   }
+  load();
 }

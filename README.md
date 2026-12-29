@@ -74,6 +74,14 @@ The Data page shows progress, failures and inactive tickers.
   lists stocks one rule short. Save filters you use often. The Relative strength tab ranks stocks within each market.
 - **Sectors:** moves over 1, 5, 20 and 63 sessions. Select a sector to scan it.
 
+## Research, calendar and morning brief
+
+- **Research:** one page per ticker with the case for and against, what would invalidate it, five years of figures, peers,
+  news and filings. Every point quotes its numbers, and no language model is used.
+- **Calendar:** results dates for tickers you hold, plan or watch, and Bank of Canada announcements. Dates marked
+  "Estimated" come from past releases, so check the company's own announcement.
+- **Morning brief:** the button on Home. It can be printed, and ends with a list of what was missing.
+
 ## Using the screener
 
 1. Open **Screener**, pick your lists and select **Download latest data**. The first run takes roughly 15 minutes for

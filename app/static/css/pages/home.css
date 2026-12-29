@@ -2,3 +2,16 @@
 .home-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 var(--s6); align-items: start; }
 .home-cols h3 { margin: var(--s3) 0 var(--s1); }
 @media (max-width: 1100px) { .home-cols { grid-template-columns: minmax(0, 1fr); } }
+#home-search { margin-top: var(--s2); }
+.rules { list-style: none; margin: 0; padding: 0; }
+.rules li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--s2); padding: var(--s1) 0; border-top: 1px solid var(--line); }
+.rules small { grid-column: 2; }
+.regime > p > b { font-size: var(--fs-l); }
+.brief-list { margin: 0; padding-left: var(--s4); }
+.brief-list li { margin: var(--s1) 0; overflow-wrap: anywhere; }
+#brief h3 { margin: var(--s4) 0 var(--s1); }
+.model-text { white-space: pre-wrap; }
+#page-home[data-brief] > #home-search, #page-home[data-brief] > #overview { display: none; }
+@media print {
+  .rail, .topbar, .statusbar, .bottomnav, .no-print, #page-home[data-brief] > :not(#brief) { display: none !important; }
+}

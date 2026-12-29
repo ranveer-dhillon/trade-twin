@@ -148,3 +148,14 @@ Newest milestone last. Terms were checked 2026-12-29.
 - Relative strength is price change without dividends, ranked within each market on the date most of its stocks have.
 - Scans skip indexes, ETFs and inactive tickers. Value-traded filters are in CAD.
 - Sector moves are equal-weighted over the built-in lists.
+
+## Research, calendar and brief
+- Company matching for SEC data uses the SEC ticker file when `SEC_USER_AGENT` is set, otherwise a checked cross-listing
+  table or the company name in the filing data. It is always confirmed against the filing index.
+- A results date is "estimated" unless the source marks a single date as announced. The estimate is the same quarter last
+  year plus 52 weeks, from 8-K item 2.02 or the first report filed for each quarter.
+- No event dates are typed in by hand. Fed meetings and Canadian releases show as unavailable, with official links.
+- Banks and insurers show no operating margin, free cash flow or debt in the five-year trend.
+- Net margin needs profit and revenue for the same twelve months, otherwise it is N/A.
+- Market regime is five fixed rules, shown with their figures. It describes conditions and does not forecast.
+- News and events are kept in `kv_cache`. The `news_items` and `calendar_events` tables are unused.

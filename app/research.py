@@ -1,5 +1,6 @@
 """Joins prices, technicals and fundamentals into rows. Shared by every feature that shows a ticker."""
 import json
+from datetime import date
 
 from . import bars as bars_mod, market_clock as clock, metrics, settings as settings_mod, technicals
 from .data import inactive_note, is_inactive
@@ -41,7 +42,8 @@ class Research:
 
     def _metrics(self, statements, snap, meta, fx, **extra):
         return metrics.compute(statements, snap["close"], meta["currency"], snap["as_of"], fx,
-                               self.data.now().date(), meta["dividends_ttm"], **extra)
+                               self.data.now().date(), meta["dividends_ttm"], inactive=meta.get("inactive", False),
+                               **extra)
 
     def row(self, symbol, intraday=True):
         """Watchlist and peer row. Fundamentals failing must not hide the price."""
@@ -55,11 +57,14 @@ class Research:
     def _row(self, symbol, snap, meta, st, fx, settings, warning=None):
         known = UNIVERSE.get(symbol, {})
         values = self._metrics(st, snap, meta, fx)
+        period = max((p[-1]["date"] for p in st.values()), default=None)
+        old = bool(period) and (self.data.now().date() - date.fromisoformat(period)).days > metrics.STATEMENT_MAX_AGE
         return {"symbol": symbol, "name": meta["name"] or known.get("name"), "sector": known.get("sector"),
                 "market": market_of(symbol), "kind": meta["kind"], "currency": meta["currency"], "status": meta["status"],
                 "inactive": meta["inactive"],
                 "fetched_at": meta["fetched_at"], "warning": meta["warning"] or warning,
                 "tradingview_url": tradingview_url(symbol, meta["exchange"]),
+                "statement_period": period, "statement_old": old,
                 "setups": technicals.setups(snap, settings), **snap, **{k: v["value"] for k, v in values.items()}}
 
     # -- downloaded data ---------------------------------------------------------

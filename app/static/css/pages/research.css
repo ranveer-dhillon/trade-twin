@@ -1,0 +1,7 @@
+#choose > form { max-width: 360px; margin-bottom: var(--s2); }
+.quote-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
+.quote-line h2 { margin: 0; }
+.quote-line > b { font-size: var(--fs-xl); }
+.points { margin: 0; padding-left: var(--s4); }
+.points li { margin: var(--s1) 0; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
