@@ -171,3 +171,12 @@ Newest milestone last. Terms were checked 2026-12-29.
 - A trade at its longest hold exits at that close. Trades still open at the end close at the last close, marked.
 - Buy and hold: equal weight, fractional shares, slippage, no fees. The start waits until half the tickers have 220 bars.
 - Practice trades in Replay never enter the journal.
+
+## Alerts, search and backup
+- Alerts fire only when a condition goes from false to true, once per bar. Price alerts use the latest download and are
+  never judged on stale data. Indicator and setup alerts use completed sessions. After downtime, five sessions are rechecked.
+- A split does not adjust the level of a price alert.
+- Restore checks the file, keeps a full copy of the current data, then writes everything in one transaction. A file cut
+  short is refused, because SQLite's own check can miss it. A backup without prices keeps the downloaded prices.
+- A daily copy without prices is kept in `data/backups`, last seven. Backups are not encrypted.
+- Search asks Yahoo only when the typed text is not a full ticker in the local lists.

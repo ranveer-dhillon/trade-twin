@@ -1,0 +1,23 @@
+/* Command palette and the search field in the top bar. */
+.palette-field { width: 100%; justify-content: flex-start; color: var(--muted); font-weight: 400; }
+.palette-field > span { flex: 1; min-width: 0; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+kbd { font: var(--fs-xs)/1.6 var(--font); border: 1px solid var(--border); border-radius: var(--radius-s); padding: 0 var(--s1); color: var(--text); white-space: nowrap; }
+@media (max-width: 760px) { .palette-field { display: none; } }
+@media (min-width: 761px) { .topbar-end > button[aria-label="Search"] { display: none; } }
+
+dialog.palette-dialog:not(.full) { width: min(560px, calc(100vw - 24px)); height: min(520px, calc(100dvh - 24px)); }
+.palette-dialog > .dialog-body { padding-top: 0; }
+.palette > input { position: sticky; top: 0; width: 100%; z-index: var(--z-sticky); margin-top: var(--s2); }
+.palette > p { margin: var(--s1) 0; }
+.palette-head { padding: var(--s3) var(--s2) var(--s1); font-size: var(--fs-xs); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.palette-item { display: flex; align-items: center; gap: var(--s2); min-height: var(--control-h); padding: var(--s1) var(--s2); border-radius: var(--radius); cursor: pointer; scroll-margin-top: var(--s7); }
+.palette-item[aria-selected=true] { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.palette-item > span { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); }
+.palette-item b { font-weight: 600; }
+.palette-item small { min-width: 0; }
+.palette-item em { font-style: normal; font-size: var(--fs-s); color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 0 var(--s1); }
+dialog.full.palette-dialog .palette { min-height: 0; overflow: auto; }
+
+/* Shortcut list */
+dl.keys { display: grid; grid-template-columns: auto 1fr; gap: var(--s1) var(--s4); margin: var(--s2) 0 var(--s4); }
+dl.keys dd { margin: 0; }

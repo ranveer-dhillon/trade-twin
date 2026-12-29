@@ -200,6 +200,8 @@ Alerts, backtests, replay, search, backup
 | GET `/api/backtests`, `/api/backtests/{id}`; DELETE | | list / result; `luck` holds the 30 random orders |
 | GET `/api/backtests/{options,job}`, `/api/backtests/{id}/trades.csv` | | form choices, progress (POST returns 202 when slow), trade list |
 | POST `/api/replay/session`, `/api/replay/session/{step,order,exit,finish}`; GET `/api/replay/results` | | server-held practice session; later bars are never sent |
+| POST `/api/alerts/check` | | checks now. Kind `indicator`: `{metric: rsi\|sma\|volume, op, level\|period\|multiple}` |
+| GET `/api/backups`, `/api/backups/{name}`; POST `/api/backups/{name}/restore` | | kept copies; `/api/restore` takes `application/octet-stream` |
 | GET `/api/replay/{sym}` | `end=DATE, count` | `{bars[] up to end only, signals:{setup:{matched, rules}}, next?, currency}`; never returns later bars |
 | GET `/api/search` | `q` | adds local lists and held tickers first; works without SEC; `sec_error?` |
 | GET `/api/backup`; POST `/api/restore` | ; database file | download (SQLite backup API, `auth_sessions` omitted) / `{restored_at}`; 422 |
