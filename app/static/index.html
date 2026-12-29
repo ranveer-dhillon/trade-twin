@@ -91,6 +91,7 @@
         <label>Sector <select name="sector"><option value="">All sectors</option></select></label>
       </div>
       <div id="ranges-technical" class="ranges"></div>
+      <p class="muted small">Prices, value traded and market cap are in each stock's own currency (USD or CAD).</p>
       <details><summary>Fundamental filters</summary><div id="ranges-fundamental" class="ranges"></div></details>
       <div class="row"><button>Run screen</button><button type="reset" class="plain">Clear filters</button></div>
     </fieldset>
@@ -102,7 +103,7 @@
       <li><b>Uptrend:</b> close above the 200-day average, 50-day above 200-day, and the 50-day higher than 20 sessions ago.</li>
       <li><b>Pullback:</b> in an uptrend, at least 1.5 ATR below the 20-day high, no more than 0.5 ATR above the 20-day average, still at or above the 50-day average, RSI 35 to 60.</li>
       <li><b>Breakout:</b> close above the highest high of the previous 50 sessions and the 50-day average, in the upper half of the day's range, on volume at least your multiple (Settings) of the previous 20-day average.</li>
-      <li>Only completed sessions count. These rules find candidates; they are not backtested yet (Milestone 5) and are not recommendations.</li>
+      <li>Only completed sessions count. Half-day sessions have low volume, so breakouts on them are usually missed. These rules find candidates; they are not backtested yet (Milestone 5) and are not recommendations.</li>
     </ul>
   </details>
 </section>

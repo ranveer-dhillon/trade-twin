@@ -3,7 +3,7 @@
 A personal swing trading research app for US and TSX stocks. It runs on your computer, costs nothing,
 and only analyses: it has no broker connection and cannot place trades.
 
-**Status: Milestone 1 of 6 (data and charts).** See the milestone table below.
+**Status: Milestones 1 and 2 of 6.** See the milestone table below.
 
 ## Start
 
@@ -34,12 +34,21 @@ Without this, everything else works and you type tickers directly. `.env` is ign
 | `ABC.V` | TSX Venture |
 | `^GSPC`, `^GSPTSE`, `^VIX` | Index |
 
+## Using the screener
+
+1. Open **Screener**, pick your lists and select **Download latest data**. The first run takes roughly 15 minutes for
+   both lists, because requests are spaced out to avoid being blocked. You can keep using the app, or stop and resume.
+2. Set filters and select **Run screen**. This only reads downloaded data, so it is quick and works offline.
+
+Stocks with out-of-date prices are skipped, and stocks missing a value you filter on are left out. Both are counted
+above the results. To change which stocks are covered, edit the files in `app/universe/`.
+
 ## Milestones
 
 | # | Scope | Status |
 |---|---|---|
 | 1 | Data and charts | Built |
-| 2 | Watchlist, fundamentals, screener | Not started |
+| 2 | Watchlist, fundamentals, screener | Built |
 | 3 | Alerts, risk, journal | Not started |
 | 4 | News, calendar, market overview | Not started |
 | 5 | Backtester | Not started |
@@ -50,6 +59,12 @@ Without this, everything else works and you type tickers directly. `.env` is ign
 - Yahoo data is unofficial, may be delayed (assume 15+ minutes) and can stop working without notice. If prices
   fail, first run `.venv/bin/python -m pip install -U yfinance`.
 - Both price providers use Yahoo, so a Yahoo block stops both. Cached data stays viewable and is marked stale.
+- Forward P/E, PEG, estimate revisions and short interest need a Yahoo session token that is often refused. They show
+  N/A when that happens, and cannot be used as screener filters.
+- Ratios depend on Yahoo's reported figures. Some are wrong at the source; obvious contradictions show N/A, but
+  check the company's filings before relying on a number.
+- Bank and insurer free cash flow and debt/equity are reported but not meaningful.
+- The S&P 500 list is a snapshot from 2026-12-29, and the TSX list is hand-made, not an index.
 - Company-name search covers SEC registrants only. TSX-only companies must be entered by ticker.
 - Prices are split-adjusted but your recorded trades are not. Re-enter older trades after a split.
 - US class shares ending in `.V` must be typed with a dash (`XYZ-V`), because `.V` means TSX Venture.

@@ -109,7 +109,7 @@ async function load(symbol) {
   const m = data.meta, last = data.bars.at(-1);
   $("ticker").value = m.symbol;
   localStorage.setItem("symbol", m.symbol);
-  history.replaceState(null, "", "#chart/" + encodeURIComponent(m.symbol));
+  if (!$("page-chart").hidden) history.replaceState(null, "", "#chart/" + encodeURIComponent(m.symbol));  // may have moved on while loading
   say("chart-msg", m.warning ?? "", !!m.warning);
   $("chart-body").hidden = false;
   $("chart-title").textContent = m.name ? `${m.symbol} · ${m.name}` : m.symbol;
@@ -145,15 +145,15 @@ async function loadFundamentals(symbol, id) {
   say("fund-msg", [st.warning, est.warning].filter(Boolean).join(" "), true);
   const groups = Map.groupBy(f.metrics, (m) => m.group), out = [];
   const about = [f.sector, f.industry].filter(Boolean).join(" · ") || "Sector unknown";
-  out.push(el("p", `${about}. ${st.period ? `Statements to ${st.period}, fetched ${when(st.fetched_at)}${st.stale ? " (⚠ stale)" : ""}. Source: Yahoo Finance (unofficial); ratios calculated here.` : "No financial statements for this ticker."}`, { className: "muted small" }));
-  if (!est.available && st.period) out.push(el("p", `Forward P/E, PEG, estimate revisions and short interest are unavailable: ${est.error}.`, { className: "muted small" }));
+  out.push(el("p", `${about}. ${st.period ? `Statements to ${st.period}, fetched ${when(st.fetched_at)}${st.stale ? " (⚠ stale)" : ""} · Source: Yahoo Finance (unofficial); ratios calculated here.` : "No financial statements for this ticker."}`, { className: "muted small" }));
+  if (!est.available && st.period) out.push(el("p", `Forward P/E, PEG, estimate revisions and short interest are unavailable. ${est.error}`, { className: "muted small" }));
   const grid = el("div", "", { className: "metrics" });
   for (const [name, items] of groups) {
     const box = el("section"); box.append(el("h3", name));
     const dl = el("dl");
     for (const m of items) {
       const dd = el("dd", m.key === "market_cap" && m.value != null ? `${fmt(m.value, m.unit)} ${f.currency}` : fmt(m.value, m.unit));
-      const detail = m.reason ?? [m.note, m.as_of && `as of ${m.as_of}`].filter(Boolean).join(" · ");
+      const detail = m.reason === est.error ? "" : m.reason ?? [m.note, m.as_of && `as of ${m.as_of}`].filter(Boolean).join(" · ");
       if (detail) dd.append(el("small", detail));
       dl.append(el("dt", m.label), dd);
     }

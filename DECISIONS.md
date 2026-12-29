@@ -54,3 +54,38 @@ Newest milestone last. Terms were checked 2026-12-29.
 - yfinance's default host (query2) was blocked in the build sandbox, so its adapter was checked through Yahoo's query1
   host. The running app used the fallback there.
 - Not verified live: SEC ticker search, which needs your contact details. It is tested with a fixture only.
+
+# Milestone 2
+
+## Fundamentals
+- **Statements: Yahoo's fundamentals endpoint**, which needs no login and covers US and TSX. Ratios are calculated in
+  `app/metrics.py`, not copied from Yahoo, so each has a date and, when N/A, a reason.
+- SEC EDGAR was considered as the statement source. It is official but excludes most TSX companies and needs
+  per-company tag mapping, so it was not used.
+- **Forward P/E, PEG, estimate revisions, short interest:** only free through Yahoo endpoints that need a session
+  token (via yfinance). A refusal shows N/A and does not pause price requests. PEG is Yahoo's own figure.
+- **Share counts** are checked against the diluted average per listed unit. Raw counts are wrong for ADRs and
+  dual-class stocks (BP about 6 times too high, BRK-B far too low). A first version derived the count from net
+  income ÷ EPS; it was dropped because Yahoo's trailing net income for MFC.TO was itself wrong.
+- **Net income** uses the sum of four matching quarters when available, and N/A if it contradicts EPS.
+- Prices are converted to the statement currency with Bank of Canada rates no older than 5 days, otherwise N/A.
+- P/E is N/A for losses, and P/B and ROE for negative equity. Growth is the latest quarter against the same quarter a year earlier.
+- ROIC = EBIT × (1 − tax rate) ÷ (debt + equity). Beta is calculated: 60 months of total returns against the
+  S&P 500 or S&P/TSX Composite.
+- Statements refresh weekly, estimates daily.
+
+## Stock lists
+- US: S&P 500 from the `datasets/s-and-p-500-companies` project (Wikipedia data, CC BY-SA 4.0).
+- TSX: no free, licensed index list was found, so it is a hand-made list of 104 large companies, all with current prices.
+- Peers share a GICS sub-industry within the same list, or the sector if there are fewer than two.
+
+## Setups (my definitions, not backtested until Milestone 5)
+- Uptrend, pullback and breakout rules are in `app/technicals.py` and explained on the Screener page.
+- Only completed sessions count, so today's partial volume cannot trigger or hide a breakout.
+- The breakout's average volume excludes the breakout day.
+
+## Screener
+- Reads downloaded data only. The download spaces requests 0.5 s apart, resumes where it stopped, and gives up on a rate limit or
+  five failures in a row.
+- Out-of-date prices never produce matches. A missing value never passes a filter.
+- Beta and free cash flow are not filters: beta is slow to calculate for every stock, and raw cash flow mixes currencies.
