@@ -165,6 +165,8 @@ def _check_values(con):
         for _, column, kind, required, *_ in con.execute(f"PRAGMA main.table_info({table})").fetchall():
             if kind in ("REAL", "INTEGER"):
                 bad = f"typeof({column}) NOT IN ('integer','real') OR abs({column}) > 1e15"
+            elif kind == "BLOB":
+                bad = f"typeof({column}) <> 'blob'"
             else:
                 bad = f"typeof({column}) <> 'text'"
                 if column == "date" or column.endswith("_date"):

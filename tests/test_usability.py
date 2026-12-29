@@ -554,3 +554,28 @@ def test_odd_input_and_other_websites_are_refused(tmp_path):
     assert e.http.delete("/api/executions/" + "9" * 23).status_code == 422
     for site, status in (("cross-site", 403), ("same-site", 403), ("same-origin", 200), ("none", 200)):
         assert e.http.get("/api/settings", headers={"Sec-Fetch-Site": site}).status_code == status
+
+
+@pytest.mark.parametrize("query", ["", "?prices=false"])
+def test_a_backup_of_every_kind_of_record_restores(tmp_path, query):
+    """Fill each table the user can write to through the app, so a stricter check cannot refuse our own backups."""
+    e = setup_env(tmp_path / "data", frame([100] * 40))
+    seed(e)
+    first = e.http.get("/api/executions").json()[0]["id"]
+    ok = lambda r: r.status_code < 300 or pytest.fail(r.text)
+    ok(e.http.put(f"/api/journal/{first}", json={"setup": "pullback", "thesis": "t", "tags": ["a"]}))
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 10
+    ok(e.http.put(f"/api/journal/{first}/snapshot", content=png, headers={"Content-Type": "image/png"}))
+    ok(e.http.put("/api/reviews/2026-12-21", json={"went_well": "waited"}))
+    ok(e.http.post("/api/levels/AAPL", json={"price": 99.5, "label": "support"}))
+    ok(e.http.post("/api/filters", json={"name": "Mine", "query": {"lists": ["sp500"]}}))
+    ok(e.http.put("/api/ui/compare", json={"value": [1, None]}))
+    ok(e.http.put("/api/settings", json={"account_size": 50000}))
+    path = download(e, tmp_path, "all.db", query)
+    empty = [t for t in ("watchlist_items", "ui_state", "price_levels", "saved_filters", "trade_plans", "executions",
+                         "journal_entries", "weekly_reviews", "alerts", "settings") if not count(path, t)]
+    assert not empty
+    assert e.http.delete(f"/api/executions/{first}").status_code == 204
+    r = upload(e, path.read_bytes())
+    assert r.status_code == 200, r.text
+    assert e.http.get(f"/api/journal/{first}/snapshot").content == png

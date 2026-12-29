@@ -34,7 +34,8 @@ def step(state, frame):
     i = at(frame, state["cursor"]) + 1
     if i >= len(frame) or state["finished"]:
         return False
-    bar, day = frame.iloc[i], frame.index[i]
+    # Plain floats: numpy numbers would reach the reply, which cannot be sent with them.
+    bar, day = frame.iloc[i][["open", "high", "low"]].map(float).astype(object), frame.index[i]
     state["cursor"], events = day, []
     pos = state["position"]
     if pos:
@@ -85,7 +86,7 @@ def finish(state, frame):
 def totals(state):
     trades = state["trades"]
     return {"trades": len(trades), "pnl": sum(t["pnl"] for t in trades), "total_r": sum(t["r"] for t in trades),
-            "wins": sum(t["pnl"] > 0 for t in trades)}
+            "wins": sum(1 for t in trades if t["pnl"] > 0)}
 
 
 def _plain(v, digits=4):

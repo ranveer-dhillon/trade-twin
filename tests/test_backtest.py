@@ -523,3 +523,24 @@ def test_one_run_at_a_time_and_cancel(env, monkeypatch):
             break
         time.sleep(0.05)
     assert "Cancelled" in job["error"] and env.http.get("/api/backtests").json() == []
+
+
+@pytest.mark.parametrize("way", ["sell", "stop", "target"])
+def test_replay_answers_the_request_in_which_a_trade_closes(env, way):
+    http, url = env.http, "/api/replay/session"
+    view = http.post(url, json={"symbol": "AAPL"}).json()
+    order = {"sell": {"stop": 0.01}, "stop": {"stop": view["close"] - 0.01},
+             "target": {"stop": 0.01, "target": view["close"] + 0.01}}[way]
+    assert http.post(url + "/order", json=order).status_code == 200
+    for _ in range(40):
+        r = http.post(url + "/step", json={"bars": 1})
+        assert r.status_code == 200, r.text
+        v = r.json()
+        if v["trades"] or not v["has_next"]:
+            break
+        if way == "sell" and v["position"]:
+            assert http.post(url + "/exit").status_code == 200
+    if v["trades"]:
+        assert isinstance(v["totals"]["wins"], int) and v["totals"]["trades"] == 1
+    else:
+        assert way != "sell"
