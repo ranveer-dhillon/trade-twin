@@ -53,6 +53,16 @@ recorded trades. Setups come from data downloaded on the Screener page, so refre
   written `SHOP.TO` or `TSX:SHOP`, or have an Exchange column.
 - **Chart, Grid, Compare:** daily and weekly, saved price levels, 2 or 4 synced charts, up to 6 tickers compared.
 
+## Plans, risk and journal
+
+1. Enter your account size in Settings. Nothing is sized without it.
+2. Write a plan on the Plans page, or from "Plan a trade" on a chart. Record your fills below the chart.
+3. Plans, Open positions and heat, shows what you could lose if every stop were hit.
+4. The Journal keeps notes, chart snapshots, statistics and a weekly review.
+
+Journal, Import reads a broker CSV: check the preview, then import. The formats are not checked against real exports, so
+compare the preview with your statement. After a stock split, confirm the adjustment under Open positions.
+
 ## Keeping prices current
 
 While the app runs, downloaded tickers refresh by themselves after each close, about 5 minutes for the full list.

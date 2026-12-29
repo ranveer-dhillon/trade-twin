@@ -14,9 +14,9 @@ const MARKUP = `
 <div id="settings-state"></div>
 <form id="settings-form" class="settings" hidden>
   <fieldset><legend>Account and risk</legend><div id="account"></div>
-    <p class="muted small">For position sizing, which is not built yet. Account size stays blank until you enter it.</p>
+    <p class="muted small">Used to size trade plans and to show open risk. Nothing is sized until you enter your account size. Prices in another currency are converted at the Bank of Canada rate.</p>
   </fieldset>
-  <fieldset><legend>Markets and setups</legend><div id="markets" class="checks"></div><div id="setups"></div>
+  <fieldset><legend>Scanner and watchlist</legend><div id="markets" class="checks"></div><div id="setups"></div>
     <p class="muted small">Your default scanner lists, and which setups the watchlist and scanner flag.</p>
   </fieldset>
   <fieldset><legend>Price data</legend><div id="prices"></div>
@@ -32,7 +32,8 @@ export async function mount(root, params, ctx) {
   $("account").append(
     field("Account currency", select(["CAD", "USD"], null, { name: "account_currency" })),
     field("Account size", number("account_size", { min: 1, placeholder: "Not set" })),
-    field("Risk per trade (%)", number("risk_per_trade_pct", { min: 0.01, max: 10, required: true })));
+    field("Risk per trade (%)", number("risk_per_trade_pct", { min: 0.01, max: 10, required: true })),
+    field("Usual holding period (trading sessions)", number("holding_sessions", { min: 1, max: 250, step: 1, required: true }), { hint: "Plans warn when earnings fall inside it." }));
   $("markets").append(
     check("US stocks", { name: "markets", value: "US" }), check("TSX stocks", { name: "markets", value: "TSX" }),
     check("Pullbacks in uptrends", { name: "setups", value: "pullback" }), check("Breakouts on high volume", { name: "setups", value: "breakout" }));
@@ -47,11 +48,13 @@ export async function mount(root, params, ctx) {
     e.preventDefault();
     const f = new FormData(form), out = { account_currency: f.get("account_currency"), price_provider: f.get("price_provider"), use_fallback_provider: f.has("use_fallback_provider") };
     LISTS.forEach((k) => out[k] = f.getAll(k));
-    ["account_size", "risk_per_trade_pct", "breakout_volume_multiple", "history_years"].forEach((k) => out[k] = f.get(k) === "" ? null : +f.get(k));
+    ["account_size", "risk_per_trade_pct", "holding_sessions", "breakout_volume_multiple", "history_years"].forEach((k) => out[k] = f.get(k) === "" ? null : +f.get(k));
     say($("settings-msg"), "");
     try { await ctx.api("/settings", send("PUT", out)); say($("settings-msg"), "Saved."); }
     catch (err) { say($("settings-msg"), err.message, true); }
   };
+
+  form.oninput = () => say($("settings-msg"), "");
 
   async function load() {
     $("settings-state").replaceChildren(loading("Loading settings", 5));

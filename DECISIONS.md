@@ -129,3 +129,15 @@ Newest milestone last. Terms were checked 2026-12-29.
 - Stepping through a watchlist reuses the open tab. Opening a ticker adds one, up to 8.
 - Unknown tickers in a bulk add are looked up one at a time, with progress.
 - Phones keep their own chart range, 3 months by default.
+
+## Trading workflow
+- Position size rounds down to whole shares, is capped at the account size and leaves fees out. Without an account size
+  nothing is sized.
+- Risk is counted from the last price down to the stop. A missing stop, or a price at or below it, is unknown risk, never zero.
+- R uses the stop as it was when the trade was recorded, so moving a stop later does not rewrite results.
+- Exits are matched to entries first in, first out. This is not the Canadian adjusted cost base, so it is not for tax.
+- Stock splits are detected and proposed, never applied without confirmation. Spin-offs, symbol changes and cash in lieu
+  are not handled.
+- Correlation uses 60 shared sessions (at least 40). Warnings: 0.7 correlation, 25% in one position, 40% in one sector.
+- The usual holding period is 20 sessions, used for the earnings warning.
+- Broker formats were built from publicly known headers and are not checked against real exports.

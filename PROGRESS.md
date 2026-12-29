@@ -13,8 +13,8 @@ For whoever picks this up next. Decisions are in `DECISIONS.md`, contracts in `d
 | 1c | Design tokens and core components | Done |
 | 2 | Data | Done |
 | 2 | Multi-ticker and charts | Done |
-| 2 | Scanner | Not started |
-| 2 | Trading workflow | In progress |
+| 2 | Scanner | In progress |
+| 2 | Trading workflow | Done |
 | 2 | Research | In progress |
 | 2 | Backtester and replay | In progress |
 | 2 | Usability | Not started |
@@ -29,6 +29,8 @@ Milestones 1 (data and charts) and 2 (watchlist, fundamentals, screener) and a h
 ## For the QA and fix pass
 - Chart: entry and exit labels overlap when trades are close together.
 - Chart on a phone: about half the screen is controls before the chart starts.
+- Plan form: warn when one position is over 25% of the account, as the heat page does.
+- Setup names show as lowercase "pullback" on Plans and Journal.
 
 ## Queued after the upgrade: agent monitor
 Requested 2026-12-29, in the user's words: "Once this is done, create a "Jarvis" from iron man type interface program where

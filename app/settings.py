@@ -11,6 +11,8 @@ class Settings(BaseModel):
     # No default: position sizing must not run on an invented balance.
     account_size: float | None = Field(None, gt=0)
     risk_per_trade_pct: float = Field(1.0, gt=0, le=10)
+    # How long a swing trade is expected to last, in trading sessions: used to warn about earnings.
+    holding_sessions: int = Field(20, ge=1, le=250)
     markets: list[Literal["US", "TSX"]] = Field(["US", "TSX"], min_length=1)
     setups: list[Literal["pullback", "breakout"]] = ["pullback", "breakout"]
     breakout_volume_multiple: float = Field(1.5, ge=1, le=10)

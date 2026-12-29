@@ -1,0 +1,7 @@
+.journal-form { display: grid; gap: var(--s3); }
+.journal-form > button { justify-self: start; }
+.snapshot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+#page-journal > div > .chips { margin: var(--s2) 0; }
+#page-journal > div > h2 { margin-top: var(--s3); }
+.import-questions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); }
+.import-questions:empty { display: none; }

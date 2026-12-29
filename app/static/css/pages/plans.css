@@ -1,0 +1,4 @@
+.plan-form { display: grid; gap: var(--s3); }
+.plan-form > div:empty { display: none; }
+.plan-form p { margin: var(--s1) 0; }
+#page-plans .splits ul { margin-top: 0; }

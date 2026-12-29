@@ -219,7 +219,7 @@ js/core/*`, registry entries. New CSS for a page or panel belongs to its owner.
 | Data | `data.py`, `market_clock.py`, `scan.py`, `providers/{base,yahoo_chart,yfinance_provider}.py`, `routes/{data_health,scan}.py`, `pages/sources` | B1 B2 B3 B6 B7 B10 P1 S13 |
 | Charts | `routes/{chart,watchlists,compare,levels,ui_state}.py`, `watchlists.py`, `pages/{chart,watchlist,grid,compare}` | S5 S6 L2 L4 (ranges, swipe) |
 | Scanner | `screen.py`, `scanner.py`, `routes/{screener,sectors,filters}.py`, `pages/{screener,sectors}` | S7 B8 B9 P3 L9 (inner scroller) |
-| Trading | `settings.py`, `plans.py`, `journal.py`, `importers.py`, `routes/{trades,plans,journal,reviews,settings}.py`, `pages/{plans,journal,settings}`, `panels/trades` | S1 F1 |
+| Trading | `settings.py`, `plans.py`, `journal.py`, `importers.py`, `splits.py`, `routes/{trades,plans,journal,reviews,settings}.py`, `pages/{plans,journal,settings}`, `panels/trades` | S1 F1 |
 | Research | `fundamentals.py`, `metrics.py`, `home.py`, `providers/yahoo_fundamentals.py` and new `providers/{sec,news,events}.py`, `routes/{fundamentals,home,news,calendar,brief}.py`, `pages/{home,research,calendar}`, `panels/{fundamentals,news}` | B5 S3 S8 S9 F2 F3 F4 F5 F6 (exchange time) P4 |
 | Backtester | `backtest.py`, `replay.py`, `routes/{backtests,replay}.py`, `pages/{backtest,replay}` (draw with `LightweightCharts` and CSS variables) | S4 |
 | Usability | `alerts.py`, `backup.py`, `routes/{search,alerts,backup}.py`, `pages/{alerts,backup}`, `js/ext/{palette,shortcuts,notify}.js`, `css/ext/*` | S2 S10 S11 |

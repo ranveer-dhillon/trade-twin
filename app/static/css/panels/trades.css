@@ -1,2 +1,4 @@
-#exec-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); }
-#exec-form > button { justify-self: start; min-width: 96px; }
+.exec-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.exec-form > button { justify-self: start; min-width: 96px; }
+.exec-form > .exec-msg { grid-column: 1 / -1; }
+.splits ul { margin-top: 0; }
