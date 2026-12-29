@@ -1,0 +1,5 @@
+#ticker { width: 270px; }
+#provenance { margin: 2px 0 8px; font-size: 13px; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; font-variant-numeric: tabular-nums; min-height: 40px; }
+.legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: middle; border-radius: 2px; }
+#chart { height: 640px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }

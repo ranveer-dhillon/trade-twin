@@ -1,0 +1,7 @@
+#screen-table { max-height: 70vh; margin-bottom: 16px; }
+.ranges { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 8px 28px; margin: 8px 0; }
+.range { display: grid; grid-template-columns: 1fr 84px 84px; gap: 6px; align-items: center; font-size: 14px; }
+.range input[type=number] { width: 100%; padding: 4px 8px; }
+.sort { background: none; border: 0; padding: 0; font-weight: 600; text-align: inherit; }
+#screen-table thead th { position: sticky; top: 0; background: var(--bg); z-index: 1; }
+#scan-stop { background: var(--surface); color: var(--text); border-color: var(--line); }

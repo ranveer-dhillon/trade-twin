@@ -9,8 +9,8 @@ For whoever picks this up next. Decisions are in `DECISIONS.md`, contracts in `d
 | Phase | Task | Status |
 |---|---|---|
 | 1a | Audit, `AUDIT.md` | Done |
-| 1b | Architecture: data models, API contracts, file ownership | In progress |
-| 1c | Design tokens and core components | Not started |
+| 1b | Architecture: data models, API contracts, file ownership | Done |
+| 1c | Design tokens and core components | In progress |
 | 2 | Data | Not started |
 | 2 | Multi-ticker and charts | Not started |
 | 2 | Scanner | Not started |

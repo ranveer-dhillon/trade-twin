@@ -1,0 +1,7 @@
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 4px 32px; }
+.metrics h3 { font-size: 14px; margin: 12px 0 2px; }
+.metrics dl { display: grid; grid-template-columns: 1fr auto; margin: 0; font-size: 14px; }
+.metrics dt, .metrics dd { padding: 4px 0; border-top: 1px solid var(--line); margin: 0; }
+.metrics dd { text-align: right; font-variant-numeric: tabular-nums; max-width: 190px; }
+#peers-btn { margin: 14px 0 6px; }
+tr.me { font-weight: 600; }

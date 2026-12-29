@@ -151,18 +151,26 @@ class DataService:
                             columns=["date", "open", "high", "low", "close", "adj_close", "volume"])
         return bars.set_index("date").astype(float), dict(meta)
 
+    def cached(self, symbol):
+        """(bars, meta) already downloaded, or None. Never touches the network."""
+        return self._load(symbol)
+
+    def yahoo(self, loader):
+        """Run any other request to Yahoo's data endpoints: spaced, and paused after a rate limit."""
+        with self._fetch_lock:
+            self._check_cooldown("rate")
+            try:
+                with self._spaced():
+                    return loader()
+            except RateLimited as e:
+                self._cooldown["rate"] = (self.now() + RATE_COOLDOWN, str(e))
+                raise
+
     # -- fundamentals ----------------------------------------------------------
     def statements(self, symbol):
         """Reported figures. An empty value means the source has none (an ETF, for example)."""
         def load():
-            with self._fetch_lock:
-                self._check_cooldown("rate")
-                try:
-                    with self._spaced():
-                        return self._statements(symbol)
-                except RateLimited as e:
-                    self._cooldown["rate"] = (self.now() + RATE_COOLDOWN, str(e))
-                    raise
+            return self.yahoo(lambda: self._statements(symbol))
         return self.reference(f"statements:{symbol}", "yahoo_fundamentals", load, FUNDAMENTALS_TTL)
 
     def estimates(self, symbol):

@@ -43,3 +43,15 @@ def sec_tickers():
         return [[r["ticker"], r["title"]] for r in data.values()]
     except (KeyError, AttributeError) as e:
         raise ProviderError("Unexpected SEC response") from e
+
+
+def boc_history(currency, start, end):
+    """{date: CAD per unit} for business days between start and end. Empty if the Bank has none."""
+    if not (len(currency) == 3 and currency.isalpha()):
+        return {}
+    series = f"FX{currency.upper()}CAD"
+    data = _get(f"https://www.bankofcanada.ca/valet/observations/{series}/json?start_date={start}&end_date={end}")
+    try:
+        return {o["d"]: float(o[series]["v"]) for o in data["observations"] if series in o}
+    except (KeyError, TypeError, ValueError) as e:
+        raise ProviderError("Unexpected Bank of Canada response") from e

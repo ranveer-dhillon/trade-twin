@@ -1,0 +1,2 @@
+#watch-table { max-height: 70vh; margin-bottom: 16px; }
+#watch-table thead th { position: sticky; top: 0; background: var(--bg); z-index: 1; }

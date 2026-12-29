@@ -5,159 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Swingdesk</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/css/tokens.css">
+<link rel="stylesheet" href="/static/css/base.css">
+<link rel="stylesheet" href="/static/css/components.css">
 </head>
 <body>
 <header>
   <a class="brand" href="#home">Swingdesk</a>
-  <nav aria-label="Pages">
-    <a href="#home">Home</a><a href="#chart">Chart</a><a href="#watchlist">Watchlist</a><a href="#screener">Screener</a><a href="#settings">Settings</a><a href="#sources">Data sources</a>
-  </nav>
+  <nav id="nav" aria-label="Pages"></nav>
   <span id="fx" class="muted"></span>
 </header>
-<main>
-<section id="page-home" hidden>
-  <div class="title-row"><h1>Home</h1><span id="home-markets" class="muted"></span></div>
-  <form id="home-search" class="row">
-    <label class="sr" for="home-ticker">Ticker</label>
-    <input id="home-ticker" placeholder="Go to a ticker, e.g. SHOP.TO" autocomplete="off" spellcheck="false" required>
-    <button>Open chart</button>
-  </form>
-  <p id="home-msg" role="status"></p>
-  <div id="home-indexes" class="tiles"></div>
-  <div class="cols">
-    <section aria-labelledby="home-setups-h"><h2 id="home-setups-h">Setups at the last close</h2><div id="home-setups"></div></section>
-    <div>
-      <section aria-labelledby="home-watch-h"><h2 id="home-watch-h">Watchlist</h2><div id="home-watch" class="scroll"></div></section>
-      <section aria-labelledby="home-trades-h"><h2 id="home-trades-h">Recent trades</h2><div id="home-trades" class="scroll"></div></section>
-    </div>
-  </div>
-</section>
-<section id="page-chart" hidden>
-  <form id="ticker-form" class="row">
-    <label class="sr" for="ticker">Ticker or company</label>
-    <input id="ticker" list="matches" placeholder="AAPL, SHOP.TO, BRK.B, ^GSPC" autocomplete="off" spellcheck="false" required>
-    <datalist id="matches"></datalist>
-    <button>Load</button>
-    <span id="ranges" class="seg" role="group" aria-label="Date range"></span>
-  </form>
-  <p id="chart-msg" role="status"></p>
-  <div id="chart-body" hidden>
-    <div class="title-row">
-      <h1 id="chart-title"></h1><span id="last-price" class="price"></span>
-      <span id="badge" class="badge"></span>
-      <button id="watch" type="button"></button>
-      <a id="tv" target="_blank" rel="noopener noreferrer">Open in TradingView ↗</a>
-    </div>
-    <p id="provenance" class="muted"></p>
-    <div id="legend" class="legend"></div>
-    <div id="chart" role="img" aria-label="Price chart with moving averages, volume, RSI and ATR. The table below has the same values."></div>
-    <p class="muted small">Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView</a> Lightweight Charts™. Hollow candle = closed above its open. Prices are adjusted for splits, not dividends.</p>
-    <div class="cols">
-      <section>
-        <h2>My entries and exits</h2>
-        <p class="muted small">A record of trades you made yourself. Swingdesk never places orders. After a split, re-enter older trades at split-adjusted prices.</p>
-        <form id="exec-form" class="row">
-          <label>Type <select name="side"><option value="entry">Entry</option><option value="exit">Exit</option></select></label>
-          <label>Date <input name="date" type="date" required></label>
-          <label>Price <input name="price" type="number" step="any" min="0.0001" required></label>
-          <label>Shares <input name="shares" type="number" step="any" min="0.0001" required></label>
-          <button>Add</button>
-        </form>
-        <p id="exec-msg" role="status"></p>
-        <div id="exec-list"></div>
-      </section>
-      <section>
-        <details><summary>Last 30 sessions as a table</summary><div id="table" class="scroll"></div></details>
-      </section>
-    </div>
-    <section aria-labelledby="fund-h">
-      <h2 id="fund-h">Fundamentals</h2>
-      <p id="fund-msg" role="status"></p>
-      <div id="fund-body"></div>
-      <button id="peers-btn" type="button" hidden>Compare with peers</button>
-      <div id="peers"></div>
-    </section>
-  </div>
-</section>
-<section id="page-watchlist" hidden>
-  <h1>Watchlist</h1>
-  <form id="watch-form" class="row">
-    <label class="sr" for="watch-symbol">Ticker</label>
-    <input id="watch-symbol" placeholder="Add a ticker, e.g. SHOP.TO" autocomplete="off" spellcheck="false" required>
-    <button>Add</button>
-  </form>
-  <p id="watch-msg" role="status"></p>
-  <div id="watch-table" class="scroll"></div>
-</section>
-<section id="page-screener" hidden>
-  <h1>Screener</h1>
-  <fieldset class="wide"><legend>1. Data</legend>
-    <div class="row"><span id="scan-lists" class="checks"></span>
-      <button id="scan-btn" type="button">Download latest data</button><button id="scan-stop" type="button" hidden>Stop</button></div>
-    <progress id="scan-bar" hidden></progress>
-    <p id="scan-msg" role="status" class="small"></p>
-    <p class="muted small">The screener only reads data already downloaded. The first full download takes roughly 15 minutes for both lists; later ones fetch only what is out of date.</p>
-  </fieldset>
-  <form id="screen-form">
-    <fieldset class="wide"><legend>2. Filters</legend>
-      <div class="row">
-        <span class="checks"><label class="check"><input type="checkbox" name="setups" value="pullback"> Pullback setup</label>
-        <label class="check"><input type="checkbox" name="setups" value="breakout"> Breakout setup</label>
-        <label class="check"><input type="checkbox" name="uptrend"> In an uptrend</label></span>
-        <label>Sector <select name="sector"><option value="">All sectors</option></select></label>
-      </div>
-      <div id="ranges-technical" class="ranges"></div>
-      <p class="muted small">Prices, value traded and market cap are in each stock's own currency (USD or CAD).</p>
-      <details><summary>Fundamental filters</summary><div id="ranges-fundamental" class="ranges"></div></details>
-      <div class="row"><button>Run screen</button><button type="reset" class="plain">Clear filters</button></div>
-    </fieldset>
-  </form>
-  <p id="screen-msg" role="status"></p>
-  <div id="screen-table" class="scroll"></div>
-  <details><summary>How setups are defined</summary>
-    <ul class="small">
-      <li><b>Uptrend:</b> close above the 200-day average, 50-day above 200-day, and the 50-day higher than 20 sessions ago.</li>
-      <li><b>Pullback:</b> in an uptrend, at least 1.5 ATR below the 20-day high, no more than 0.5 ATR above the 20-day average, still at or above the 50-day average, RSI 35 to 60.</li>
-      <li><b>Breakout:</b> close above the highest high of the previous 50 sessions and the 50-day average, in the upper half of the day's range, on volume at least your multiple (Settings) of the previous 20-day average.</li>
-      <li>Only completed sessions count. Half-day sessions have low volume, so breakouts on them are usually missed. These rules find candidates; they are not backtested yet (Milestone 5) and are not recommendations.</li>
-    </ul>
-  </details>
-</section>
-<section id="page-settings" hidden>
-  <h1>Settings</h1>
-  <form id="settings-form" class="settings">
-    <fieldset><legend>Account and risk</legend>
-      <label>Account currency <select name="account_currency"><option>CAD</option><option>USD</option></select></label>
-      <label>Account size <input name="account_size" type="number" min="1" step="any" placeholder="Not set"></label>
-      <label>Risk per trade (%) <input name="risk_per_trade_pct" type="number" min="0.01" max="10" step="any" required></label>
-      <p class="muted small">Used by position sizing in Milestone 3. Account size stays blank until you enter it.</p>
-    </fieldset>
-    <fieldset><legend>Markets and setups</legend>
-      <label class="check"><input type="checkbox" name="markets" value="US"> US stocks</label>
-      <label class="check"><input type="checkbox" name="markets" value="TSX"> TSX stocks</label>
-      <label class="check"><input type="checkbox" name="setups" value="pullback"> Pullbacks in uptrends</label>
-      <label class="check"><input type="checkbox" name="setups" value="breakout"> Breakouts on high volume</label>
-      <label>Breakout volume, × 20-day average <input name="breakout_volume_multiple" type="number" min="1" max="10" step="any" required></label>
-      <p class="muted small">Your default screener lists, and which setups the watchlist and screener flag.</p>
-    </fieldset>
-    <fieldset><legend>Price data</legend>
-      <label>Primary provider <select name="price_provider"><option value="yfinance">yfinance</option><option value="yahoo_chart">Yahoo chart endpoint</option></select></label>
-      <label class="check"><input type="checkbox" name="use_fallback_provider"> Try the other provider if the first fails</label>
-      <label>Years of history <input name="history_years" type="number" min="2" max="20" step="1" required></label>
-      <p class="muted small">Applies the next time a ticker is refreshed.</p>
-    </fieldset>
-    <div class="row"><button>Save settings</button><span id="settings-msg" role="status"></span></div>
-  </form>
-</section>
-<section id="page-sources" hidden>
-  <h1>Data sources</h1>
-  <div id="sources" class="scroll"></div>
-  <h2>Not available yet</h2>
-  <ul id="planned"></ul>
-</section>
-</main>
+<main id="view"></main>
 <script src="/static/vendor/lightweight-charts.standalone.production.js"></script>
-<script type="module" src="/static/app.js"></script>
+<script type="module" src="/static/js/main.js"></script>
 </body>
 </html>

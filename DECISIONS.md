@@ -104,3 +104,16 @@ Newest milestone last. Terms were checked 2026-12-29.
   and the morning brief in Milestone 6.
 - Setups are ordered by average value traded. That is a liquidity order, not a quality ranking.
 - Index moves are not coloured good or bad, because a rising VIX is not good news.
+
+# Upgrade: architecture (2026-12-29)
+
+- One route module per domain, registered automatically; one page module per screen; `docs/ARCHITECTURE.md` is the
+  contract, so features can be built in parallel. No new dependencies.
+- The schema is versioned with `PRAGMA user_version`; a migration runs in one transaction or not at all. The old
+  watchlist is copied into a list called "Watchlist" and its original table kept as `watchlist_v1`.
+- Setup rules moved to `app/signals.py` and give the same results as before (checked on all downloaded tickers).
+- Positions: exits match entries first in, first out, and the open average cost is that of the unmatched shares.
+  This is not the Canadian adjusted cost base, so it must not be used for tax.
+- CAD results use the Bank of Canada rate of each trade date (at most 5 days earlier), otherwise N/A.
+- Trades are now checked: the ticker must exist, price, shares, fees and date must be plausible, and an exit cannot
+  exceed the shares held on its date. Record the entry before the exit.

@@ -1,0 +1,25 @@
+/* Reusable pieces shared by pages. */
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.row label { display: grid; gap: 2px; font-size: 13px; color: var(--muted); }
+.row > [role=status] { align-self: center; }
+.seg button[aria-pressed=true] { background: var(--text); color: var(--surface); }
+.title-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin-top: 12px; }
+.price { font-size: 20px; font-variant-numeric: tabular-nums; }
+.badge { border: 1px solid currentColor; border-radius: 99px; padding: 1px 10px; font-size: 13px; }
+.badge[data-status=stale], .error { color: var(--down); }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 8px 32px; }
+.cols > * { min-width: 0; } details { margin-top: 22px; }
+.scroll { overflow-x: auto; max-height: 460px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.num th:not(:first-child), .num td:not(:first-child) { text-align: right; }
+td button { padding: 1px 8px; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: grid; gap: 10px; padding: 12px 16px; }
+fieldset label:not(.check) { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+fieldset input[type=number] { width: 140px; } fieldset p { margin: 0; }
+fieldset.wide { margin: 12px 0; min-width: 0; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 16px; align-self: center; }
+.row .check { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: var(--text); }
+fieldset .row > label { display: grid; justify-content: start; gap: 2px; }
+fieldset details { margin: 0; } summary { cursor: pointer; }
+.row > button.plain { background: var(--surface); color: var(--text); border-color: var(--line); }
