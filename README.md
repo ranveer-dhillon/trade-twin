@@ -68,6 +68,12 @@ compare the preview with your statement. After a stock split, confirm the adjust
 While the app runs, downloaded tickers refresh by themselves after each close, about 5 minutes for the full list.
 The Data page shows progress, failures and inactive tickers.
 
+## Scanner and sectors
+
+- **Scanner:** ranked setups with the reason for each match. Open a row to see every rule and its numbers. "Nearly"
+  lists stocks one rule short. Save filters you use often. The Relative strength tab ranks stocks within each market.
+- **Sectors:** moves over 1, 5, 20 and 63 sessions. Select a sector to scan it.
+
 ## Using the screener
 
 1. Open **Screener**, pick your lists and select **Download latest data**. The first run takes roughly 15 minutes for

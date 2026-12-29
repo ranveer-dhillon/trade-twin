@@ -1,0 +1,5 @@
+.sector-map { margin: var(--s3) 0 var(--s4); }
+@media (max-width: 760px) {
+  /* On a phone the list below carries the same figures. */
+  .sector-map, .seg.horizon { display: none; }
+}

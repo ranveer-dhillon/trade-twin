@@ -158,7 +158,7 @@ Scanner, sectors, relative strength, saved filters
 
 | Method, path | Request | Response |
 |---|---|---|
-| POST `/api/scanner` | screener body + `sort?: score\|rs\|symbol` | `{rows:[Row + {score, rs_rank?, rs_reason?, matches:[{setup, rules:signals.explain(...)}], half_session:bool}], universe,downloaded,stale,excluded_na, excluded_non_equity, as_of[], score_note}` |
+| POST `/api/scanner` | screener body + `sort?: score\|rs\|symbol, nearly?, hide_stale?` | `{rows:[Row + {score, rs_rank?, rs_reason?, components, rs, matches:[{setup, rules:signals.explain(...)}], near:[{setup, rule, rules}], half_session, short_week}], universe,downloaded,stale,excluded_na, excluded_non_equity, as_of[], score_note}` |
 | GET `/api/sectors` | `market=US\|TSX` | `{as_of, sectors:[{sector,count,change_1d?,change_20d?,pct_above_sma50?}]}` |
 | GET `/api/relative-strength` | `market, window=20\|63\|126, limit` | `{benchmark, as_of, items:[{symbol,name?,sector?,return_pct,excess_pct,rank}], missing}` |
 | GET/POST `/api/filters`; PUT/DELETE `/api/filters/{id}` | `{name, query}` | `[{id,name,query,updated_at}]` / `{id}`; 409 |

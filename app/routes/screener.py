@@ -1,9 +1,10 @@
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import screen as screen_mod
+from .. import scanner, screen as screen_mod
+from ..jobs import Job
 from ..listings import LISTS, UNIVERSE
 from .scan import ScanRequest
 
@@ -21,6 +22,12 @@ class Screen(ScanRequest):
     ranges: dict[Literal[tuple(f[0] for f in screen_mod.FIELDS)], Range] = {}
 
 
+class ScannerQuery(Screen):
+    nearly: bool = False
+    hide_stale: bool = False
+    sort: Literal["score", "rs", "symbol"] = "score"
+
+
 def router(ctx):
     api = APIRouter()
 
@@ -36,4 +43,17 @@ def router(ctx):
     def run_screener(q: Screen):
         return screen_mod.screen(ctx.research, q)
 
+    @api.post("/api/scanner")
+    def run_scanner(q: ScannerQuery):
+        return scanner.scan(ctx.research, q, ctx.settings())
+
+    @api.get("/api/relative-strength")
+    def relative_strength(market: Literal["US", "TSX"] = "US", window: Literal["20", "63", "126"] = "63",
+                          limit: int = Query(50, ge=1, le=1000), sector: str | None = None):
+        return scanner.relative_strength(ctx.research, market, int(window), limit, sector)
+
     return api
+
+
+def jobs(ctx):
+    return [Job("scanner_summaries", every=60, run=lambda: scanner.warm(ctx), delay=3)]

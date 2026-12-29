@@ -13,11 +13,11 @@ For whoever picks this up next. Decisions are in `DECISIONS.md`, contracts in `d
 | 1c | Design tokens and core components | Done |
 | 2 | Data | Done |
 | 2 | Multi-ticker and charts | Done |
-| 2 | Scanner | In progress |
+| 2 | Scanner | Done |
 | 2 | Trading workflow | Done |
 | 2 | Research | In progress |
 | 2 | Backtester and replay | In progress |
-| 2 | Usability | Not started |
+| 2 | Usability | In progress |
 | 2 | Home network mode | Not started |
 | 3 | QA: every flow, screenshots at 390 and 1440 px in both themes | Not started |
 | 3 | Review: calculations, look-ahead, security, placeholders | Not started |
@@ -36,6 +36,7 @@ Milestones 1 (data and charts) and 2 (watchlist, fundamentals, screener) and a h
 - Chart on a phone: about half the screen is controls before the chart starts.
 - Plan form: warn when one position is over 25% of the account, as the heat page does.
 - Setup names show as lowercase "pullback" on Plans and Journal.
+- Scanner on a phone: results start about 650 px down. Collapse the controls once a scan has run.
 
 ## Queued after the upgrade: agent monitor
 Requested 2026-12-29, in the user's words: "Once this is done, create a "Jarvis" from iron man type interface program where

@@ -141,3 +141,10 @@ Newest milestone last. Terms were checked 2026-12-29.
 - Correlation uses 60 shared sessions (at least 40). Warnings: 0.7 correlation, 25% in one position, 40% in one sector.
 - The usual holding period is 20 sessions, used for the earnings warning.
 - Broker formats were built from publicly known headers and are not checked against real exports.
+
+## Scanner and sectors
+- Score: 40% relative strength (63-session percentile in its market), 25% distance to the level in ATR, 20% trend, 15%
+  volume (pullbacks favour quiet volume). A missing part counts as 0. It orders the list and is not a tested edge.
+- Relative strength is price change without dividends, ranked within each market on the date most of its stocks have.
+- Scans skip indexes, ETFs and inactive tickers. Value-traded filters are in CAD.
+- Sector moves are equal-weighted over the built-in lists.
