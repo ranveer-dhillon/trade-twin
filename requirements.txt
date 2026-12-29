@@ -1,0 +1,8 @@
+yfinance>=1.9,<2
+fastapi>=0.170,<1
+uvicorn>=0.58,<1
+httpx>=0.29,<1
+pandas>=3.0,<4
+exchange_calendars>=4.13,<5
+tzdata
+pytest>=9
