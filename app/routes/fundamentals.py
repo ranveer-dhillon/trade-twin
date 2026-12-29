@@ -2,7 +2,8 @@ from datetime import datetime, timedelta
 
 from fastapi import APIRouter
 
-from .. import bars as bars_mod, company, fundamentals as fundamentals_mod, home, positions, signals, thesis
+from .. import bars as bars_mod, company, fundamentals as fundamentals_mod, home, plans as plans_mod, positions
+from .. import signals, thesis
 from ..listings import BENCHMARK
 from ..providers.base import NotFound, ProviderError
 from ..symbols import calendar_code, tradingview_url
@@ -44,6 +45,10 @@ def research_view(ctx, symbol):
             "SELECT price, kind, label FROM price_levels WHERE symbol=? ORDER BY price DESC", (symbol,))]
         held = [dict(r) for r in con.execute("SELECT * FROM executions WHERE symbol=?", (symbol,))]
     position = next(iter(positions.build(held)["positions"]), None)
+    if position:
+        split = plans_mod.split_flags(data.db, data, today.isoformat(), [symbol])
+        position = {"shares": position["open_shares"], "avg_cost": None if split else position["avg_cost"],
+                    "reason": home.SPLIT_REASON if split else None}
     change = lambda back: round(100 * (last.close / d.close.iloc[-1 - back] - 1), 2) if len(d) > back else None
     return {
         "symbol": symbol, "name": company.name_of(data, symbol), "currency": meta["currency"], "kind": meta["kind"],
@@ -54,7 +59,7 @@ def research_view(ctx, symbol):
         **thesis.points(d, benchmark, earnings, holding_end),
         "setups": thesis.setups(d, settings.breakout_volume_multiple), "benchmark_note": benchmark_note,
         "earnings": earnings, "holding_end": holding_end,
-        "position": position and {"shares": position["open_shares"], "avg_cost": position["avg_cost"]},
+        "position": position,
         "history_days": len(d),
     }
 

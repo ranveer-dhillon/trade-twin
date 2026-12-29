@@ -2,10 +2,11 @@
 also shown in CAD, using the Bank of Canada rate and its date. Long only."""
 import json
 import math
+from datetime import date
 
 import pandas as pd
 
-from . import bars as bars_mod, market_clock as clock, money
+from . import bars as bars_mod, market_clock as clock, money, splits
 from .listings import UNIVERSE, market_of
 from .providers.base import ProviderError
 from .symbols import calendar_code
@@ -53,10 +54,12 @@ def sizing(entry, stop, targets, shares, currency, settings, fx):
            "reward_to_risk": reward_to_risk(entry, stop, targets), "suggested_shares": None, "sizing_reason": None,
            "shares_used": shares, "risk_budget_account": None, "risk_account": None, "risk_cad": None,
            "value_account": None, "value_cad": None, "account_pct": None, "risk_pct": None,
-           "fx_rate": None, "fx_date": None, "warnings": []}
+           "fx_currency": None, "fx_rate": None, "fx_date": None, "warnings": []}
     listing, home = fx.get(currency), fx.get(account)
-    if currency != "CAD" and listing:
-        out["fx_rate"], out["fx_date"] = listing
+    # The one rate that is not 1: the listing's, or the account's when the stock is in CAD.
+    foreign = currency if currency != "CAD" else account
+    if foreign != "CAD" and fx.get(foreign):
+        out["fx_currency"], (out["fx_rate"], out["fx_date"]) = foreign, fx[foreign]
     if not listing or not home:
         out["sizing_reason"] = f"No current exchange rate for {currency if not listing else account}. Sizing needs one."
         return out
@@ -130,6 +133,28 @@ def price_info(data, symbol):
     return {"last": float(bars.close.iloc[-1]), "as_of": bars.index[-1], "fetched_at": meta["fetched_at"],
             "status": "stale" if stale else "delayed" if partial else "current",
             "name": meta["name"], "currency": meta["currency"]}
+
+
+def split_flags(db, data, today, symbols):
+    """Tickers with a stock split the recorded trades do not reflect yet, so their cost and stop are in old
+    units: the same test as the Plans page. today: 'YYYY-MM-DD'. Reads cached data only."""
+    with db.connect() as con:
+        known, done = splits.cached(con, symbols), splits.handled(con)
+        rows = {s: [dict(r) for r in con.execute("SELECT * FROM executions WHERE symbol=?", (s,))] for s in known}
+    flagged = set()
+    for symbol, found in known.items():
+        bars, meta = data.cached(symbol) or (None, None)
+
+        def day_range(day, bars=bars):
+            upto = None if bars is None else bars.loc[:day]
+            if upto is None or not len(upto) or (date.fromisoformat(day) - date.fromisoformat(upto.index[-1])).days > 4:
+                return None
+            return float(upto.low.iloc[-1]), float(upto.high.iloc[-1])
+
+        issues = splits.review(rows[symbol], found, day_range, meta and meta["fetched_at"][:10], today, done)
+        if any(i["status"] != "far_price" for i in issues):
+            flagged.add(symbol)
+    return flagged
 
 
 def heat(open_positions, plans, prices, fx, settings, split_flags=frozenset()):
@@ -209,13 +234,17 @@ def heat(open_positions, plans, prices, fx, settings, split_flags=frozenset()):
     if len(values) > 1:
         warnings += [f"{s['pct_of_invested']:.0f}% of the money invested is in {s['sector']}." for s in sector_rows
                      if s["pct_of_invested"] > MAX_SECTOR_PCT and s["sector"] != "Unclassified"]
-    rate_dates = [fx[r["currency"]][1] for r in rows if r["currency"] != "CAD" and fx.get(r["currency"])]
+    # Rates that went into the figures: each listing's, and the account's when it is not CAD.
+    used = {r["currency"] for r in rows} | ({account} if rows else set())
+    used_rates = [{"currency": c, "rate": fx[c][0], "date": fx[c][1]} for c in sorted(c for c in used if c and c != "CAD")
+                  if fx.get(c)]
     return {"account_currency": account, "account_size": size, "positions": rows, "unknown": unknown,
             "total_risk_account": total,
             "total_risk_cad": sum(r["risk_cad"] for r in rows if r["risk_cad"] is not None) if total is not None else None,
             "total_risk_pct": 100 * total / size if size and total is not None else None,
             "total_value_account": invested if values else None, "unvalued": len(rows) - len(values),
-            "sectors": sector_rows, "warnings": warnings, "fx_date": min(rate_dates, default=None)}
+            "sectors": sector_rows, "warnings": warnings,
+            "fx_rates": used_rates, "fx_date": min((r["date"] for r in used_rates), default=None)}
 
 
 def correlation(series):

@@ -4,7 +4,7 @@ import json
 from datetime import date, timedelta
 from statistics import median
 
-from . import company, market_clock as clock, positions
+from . import company, market_clock as clock, plans as plans_mod, positions
 from .listings import LISTS, UNIVERSE
 from .providers.base import ProviderError
 from .symbols import calendar_code
@@ -15,6 +15,7 @@ MACRO = [("^TNX", "US 10-year yield", "%"), ("^IRX", "US 13-week bill yield", "%
          ("CL=F", "Crude oil, WTI (USD)", "price"), ("CAD=X", "USD/CAD", "price")]
 ZONES = {"XNYS": "America/New_York", "XTSE": "America/Toronto"}
 CALM_VIX = 20
+SPLIT_REASON = "A stock split needs review before this can be valued"
 SHOWN_SETUPS = 6
 
 
@@ -172,7 +173,7 @@ def _sessions_ahead(symbol, today, count):
     return cal.sessions_window(day, count + 1)[-1].strftime("%Y-%m-%d")
 
 
-def attention(position, row, plan, earnings, holding_end):
+def attention(position, row, plan, earnings, holding_end, split=False):
     """Why an open position deserves a look today: a list of plain sentences."""
     out = []
     if not row:
@@ -180,16 +181,19 @@ def attention(position, row, plan, earnings, holding_end):
     if row["status"] == "stale":
         out.append(f"The price is old: last close {row['as_of']}.")
     close, atr = row["close"], row["atr_pct"] and row["atr_pct"] * row["close"] / 100
+    # Before a split is reviewed, the recorded cost, stop and targets are in old share units: compare none of them.
     stop = plan and plan.get("stop")
-    if not stop:
-        out.append("No stop is recorded for this position.")
+    if split:
+        out.append(f"{SPLIT_REASON}. Open Plans, Portfolio.")
+    elif not stop:
+        out.append("No plan with a stop is linked to this position.")
     elif close <= stop:
         out.append(f"The close {close:,.2f} is at or below the stop {stop:,.2f}.")
     elif atr and close - stop <= atr:
         out.append(f"The close {close:,.2f} is within one daily range of the stop {stop:,.2f}.")
     if row["sma50"] is not None and close < row["sma50"]:
         out.append(f"The close is below the 50-day average {row['sma50']:,.2f}.")
-    targets = [t for t in (plan or {}).get("targets", []) if close >= t]
+    targets = [] if split else [t for t in (plan or {}).get("targets", []) if close >= t]
     if targets:
         out.append(f"The close has reached the target {max(targets):,.2f}.")
     if earnings and earnings["next"] and holding_end and earnings["next"] <= holding_end:
@@ -203,22 +207,25 @@ def open_positions(m, holding_sessions):
         executions = [dict(r) for r in con.execute("SELECT * FROM executions")]
         plans = {r["id"]: dict(r) for r in con.execute("SELECT * FROM trade_plans")}
     built = positions.build(executions)["positions"]
-    earnings = company.earnings(m.db, [p["symbol"] for p in built], m.now.date())
+    symbols = [p["symbol"] for p in built]
+    earnings = company.earnings(m.db, symbols, m.now.date())
+    split = plans_mod.split_flags(m.db, m.research.data, m.now.date().isoformat(), symbols)
     out = []
     for p in built:
         symbol = p["symbol"]
-        plan = plans.get(p["plan_id"]) or next(
-            (x for x in sorted(plans.values(), key=lambda x: -x["id"])
-             if x["symbol"] == symbol and x["status"] in ("open", "planned")), None)
+        plan = plans.get(p["plan_id"])  # only the linked plan, as on the Plans page
         if plan:
             plan = plan | {"targets": json.loads(plan["targets"])}
         row = m.rows.get(symbol)
         out.append({"symbol": symbol, "shares": p["open_shares"], "avg_cost": p["avg_cost"],
                     "close": row and row["close"], "as_of": row and row["as_of"],
-                    "stop": plan and plan["stop"], "currency": row["currency"] if row else p["currency"],
-                    "change_from_cost": round(100 * (row["close"] / p["avg_cost"] - 1), 2) if row else None,
+                    "stop": None if symbol in split else plan and plan["stop"],
+                    "currency": row["currency"] if row else p["currency"],
+                    "change_from_cost": round(100 * (row["close"] / p["avg_cost"] - 1), 2)
+                    if row and symbol not in split else None,
+                    "change_reason": SPLIT_REASON if symbol in split else None if row else "No price is downloaded",
                     "reasons": attention(p, row, plan, earnings[symbol],
-                                         _sessions_ahead(symbol, m.now.date(), holding_sessions))})
+                                         _sessions_ahead(symbol, m.now.date(), holding_sessions), symbol in split)})
     return sorted(out, key=lambda p: -len(p["reasons"]))
 
 

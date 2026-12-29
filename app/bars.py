@@ -33,8 +33,3 @@ def weekly(bars: pd.DataFrame, symbol: str, fetched_at: str) -> pd.DataFrame:
     final = scheduled[-1].strftime("%Y-%m-%d") if len(scheduled) else last
     out.loc[week, "complete"] = last >= final and clock.bar_is_complete(code, last, fetched_at)
     return out.set_index("date")[columns]
-
-
-def completed_weeks(bars: pd.DataFrame, symbol: str, fetched_at: str) -> pd.DataFrame:
-    w = weekly(bars, symbol, fetched_at)
-    return w[w.complete.astype(bool)]

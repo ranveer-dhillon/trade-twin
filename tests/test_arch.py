@@ -140,7 +140,7 @@ def test_weekly_with_a_holiday_week():
     # TSX shut Monday the 28th: the week runs to Thursday the 31st
     w = bars.weekly(daily(["2026-12-29", "2026-12-30"]), "RY.TO", "2026-12-30T23:00:00+00:00")
     assert w.complete.tolist() == [False] and w.sessions.tolist() == [2]
-    assert bars.completed_weeks(daily(["2026-12-29"]), "RY.TO", "2026-12-29T23:00:00+00:00").empty
+    assert not bars.weekly(daily(["2026-12-29"]), "RY.TO", "2026-12-29T23:00:00+00:00").complete.any()
     assert bars.weekly(df.iloc[:0], "AAPL", "2026-12-24T22:00:00+00:00").empty
 
 

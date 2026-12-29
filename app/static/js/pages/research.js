@@ -86,7 +86,8 @@ async function load($, ctx, symbol) {
     { label: "20 sessions", value: change(r.change_20d, { digits: 1 }) },
     { label: "Next results", value: e?.next ?? "N/A", sub: e?.next ? (e.estimated ? "Estimated" : "Announced") : "See why below" },
     { label: "Setups matched", value: r.setups.filter((x) => x.matched).map((x) => SETUP[x.setup]).join(", ") || "None" },
-    ...(r.position ? [{ label: "You hold", value: `${r.position.shares} shares`, sub: `average cost ${price(r.position.avg_cost, r.currency)}` }] : []),
+    ...(r.position ? [{ label: "You hold", value: r.position.reason ? "N/A" : `${r.position.shares} shares`,
+      sub: r.position.reason ?? `average cost ${price(r.position.avg_cost, r.currency)}` }] : []),
   ]));
   if (e?.basis) out.push(el("p", e.next ? `Results date ${e.estimated ? "estimate" : ""}: ${e.basis}.` : `No results date. ${e.basis}`, { className: "muted small" }));
   if (r.benchmark_note) out.push(el("p", r.benchmark_note, { className: "muted small" }));

@@ -1,6 +1,5 @@
 """Home page. Synthetic fixtures only."""
 from app import market_clock as clock
-from app.providers.base import ProviderError
 from tests.test_m1 import no_wait, utc  # noqa: F401
 from tests.test_m2 import env, run_scan, set_bar, uptrend  # noqa: F401
 
@@ -29,9 +28,3 @@ def test_home_empty_then_filled_then_stale(env):  # noqa: F811
     h = env.http.get("/api/home").json()
     assert h["setups"]["breakout"] == [] and h["data"]["stale"] == h["data"]["downloaded"]
 
-
-def test_quote_needs_no_fundamentals(env):  # noqa: F811
-    q = env.http.get("/api/quote/%5EGSPC").json()
-    assert q["as_of"] == "2026-12-28" and q["close"] and env.statement_calls == 0
-    env.market.fail["^VIX"] = ProviderError("down")
-    assert env.http.get("/api/quote/%5EVIX").status_code == 503

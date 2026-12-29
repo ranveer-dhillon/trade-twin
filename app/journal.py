@@ -43,6 +43,24 @@ def entries(con):
     return [entry_dict(r) for r in con.execute("SELECT * FROM journal_entries ORDER BY id")]
 
 
+def _exits(matches):
+    """What each day's exits realised, matched first in, first out. pnl_cad is None if any rate is missing."""
+    days = {}
+    for m in matches:
+        days.setdefault(m["closed"], []).append(m)
+    return [{"date": day, "shares": sum(m["shares"] for m in ms), "pnl": sum(m["pnl"] for m in ms),
+             "pnl_cad": sum(m["pnl_cad"] for m in ms) if all(m["pnl_cad"] is not None for m in ms) else None}
+            for day, ms in sorted(days.items())]
+
+
+def _entry_cost(trade):
+    """Average entry per share with entry fees, open or closed (open: the shares still held)."""
+    if trade["closed"] is None:
+        return trade["avg_cost"]
+    m = trade["matches"]
+    return sum(x["cost"] for x in m) / trade["shares_sold"] if trade["shares_sold"] else None
+
+
 def attach(trades, rows, plans):
     """Give each trade its entry: the one on its opening execution, else on any of its executions.
     Returns (trades, entries that belong to no trade shown)."""
@@ -55,7 +73,8 @@ def attach(trades, rows, plans):
         plan = plans.get(t["plan_id"] or (entry or {}).get("plan_id"))
         setup = (entry or {}).get("setup") or (plan or {}).get("setup") or ""
         out.append({k: v for k, v in t.items() if k != "matches"} | {
-            "id": t["opening_execution_id"], "entry": entry, "setup": setup})
+            "id": t["opening_execution_id"], "entry": entry, "setup": setup,
+            "exits": _exits(t["matches"]), "entry_cost": _entry_cost(t)})
     return out, [r for r in rows if r["id"] not in used]
 
 
@@ -95,6 +114,8 @@ def stats(trades):
     cad = [t["realized_pnl_cad"] for t in closed if t["realized_pnl_cad"] is not None]
     gross_win, gross_loss = sum(v for v in cad if v > 0), -sum(v for v in cad if v < 0)
     curve, worst = drawdown([(t["closed"], t["realized_pnl_cad"]) for t in closed if t["realized_pnl_cad"] is not None])
+    part_sold = [t for t in trades if t["closed"] is None and t.get("realized_pnl") is not None]
+    part_cad = [t["realized_pnl_cad"] for t in part_sold]
     reasons = {}
     if not n:
         reasons["all"] = "No closed trades yet"
@@ -108,6 +129,9 @@ def stats(trades):
     return {
         "trades": n, "wins": len(wins), "losses": len(losses), "breakeven": n - len(wins) - len(losses),
         "open_excluded": sum(1 for t in trades if t["closed"] is None),
+        # Already realised by partial exits of open trades, so in none of the figures here.
+        "open_realized_count": len(part_sold),
+        "open_realized_cad": sum(part_cad) if part_cad and None not in part_cad else None,
         "win_rate": 100 * len(wins) / n if n else None,
         "r_trades": len(rs), "avg_r": _mean(rs), "expectancy_r": _mean(rs),
         "avg_win_r": _mean([r for r in rs if r > 0]), "avg_loss_r": _mean([r for r in rs if r < 0]),
@@ -138,6 +162,15 @@ def week(trades, monday: date):
     opened = [t for t in trades if start <= t["opened"] <= end]
     s = stats(closed)
     reason = s["reasons"].get("all") or s["reasons"].get("cad") or s["reasons"].get("r")
+    # Money goes by the date of each exit; win rate and R only count trades that closed in the week.
+    exits = [{"id": t["id"], "symbol": t["symbol"], "currency": t["currency"], **x, "partial": t["closed"] is None or t["closed"] > end}
+             for t in trades for x in t["exits"] if start <= x["date"] <= end]
+    cad = [x["pnl_cad"] for x in exits if x["pnl_cad"] is not None]
+    pnl_reason = "Nothing sold this week" if not exits else None
+    if len(cad) < len(exits):
+        pnl_reason = f"{len(exits) - len(cad)} of {len(exits)} exits are left out: an exchange rate is missing"
     return {"week_start": start, "week_end": end, "closed": closed, "opened": opened,
-            "stats": {"trades_closed": s["trades"], "wins": s["wins"], "losses": s["losses"], "pnl_cad": s["pnl_cad"],
+            "partial_exits": sorted((x for x in exits if x["partial"]), key=lambda x: (x["date"], x["symbol"])),
+            "stats": {"trades_closed": s["trades"], "wins": s["wins"], "losses": s["losses"],
+                      "pnl_cad": sum(cad) if cad else None, "pnl_reason": pnl_reason,
                       "avg_r": s["avg_r"], "reason": "No trades closed this week" if not closed else reason}}

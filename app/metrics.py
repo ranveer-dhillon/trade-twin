@@ -112,14 +112,17 @@ def compute(st, price, currency, price_date, fx, today, dividends_ttm=None, beta
     ev = cap + (debt or 0) + (get("minority") or 0) + (get("preferred") or 0) - cash if cap and cash is not None else None
     if ebitda is None:
         out["ev_ebitda"] = na(missing)
+    elif not _same_period(st, "ebit_ttm", "depreciation_ttm"):
+        out["ev_ebitda"] = na("Trailing earnings and depreciation cover different periods")
     elif ev is not None and ev <= 0:  # would otherwise look "cheap" to a screener
         out["ev_ebitda"] = na("Cash exceeds market value plus debt")
     else:
         out["ev_ebitda"] = priced(ev, ebitda, on("ebit_ttm", "debt", "cash_and_investments"), "Negative EBITDA")
 
-    for key, field in (("gross_margin", "gross_profit_ttm"), ("operating_margin", "operating_income_ttm")):
-        out[key] = ratio(get(field), revenue, on(field, "revenue_ttm"), 100, "No revenue")
-    out["net_margin"] = _net_margin(st, ni, revenue, ratio, on)
+    for key, field, label in (("gross_margin", "gross_profit_ttm", "gross profit"),
+                              ("operating_margin", "operating_income_ttm", "operating profit")):
+        out[key] = _margin(st, field, None, get(field), revenue, ratio, on, label)
+    out["net_margin"] = _margin(st, "net_income_ttm", "net_income_q", ni, revenue, ratio, on, "profit")
     out["roe"] = ratio(ni, get("common_equity"), on("net_income_ttm", "common_equity"), 100, "Negative book value")
     if ni is None:
         out["net_margin"] = out["roe"] = na(ni_reason)
@@ -127,10 +130,15 @@ def compute(st, price, currency, price_date, fx, today, dividends_ttm=None, beta
     nopat = ebit * (1 - tax) if ebit is not None and tax is not None else None
     out["roic"] = ratio(nopat, equity + (debt or 0) if equity is not None else None,
                         on("ebit_ttm", "total_equity", "debt"), 100, "Negative invested capital")
+    if nopat is not None and not _same_period(st, "ebit_ttm", "tax_rate_ttm"):
+        out["roic"] = na("Trailing earnings and tax rate cover different periods")
     fcf = get("fcf_ttm")
     out["fcf"] = ok(fcf, on("fcf_ttm"), f"In {statement_ccy}") if fcf is not None else na(missing)
     out["debt_equity"] = ratio(debt, equity, on("debt", "total_equity"), bad="Negative equity")
     out["current_ratio"] = ratio(get("current_assets"), get("current_liabilities"), on("current_assets", "current_liabilities"))
+    for key, a, b in (("debt_equity", "debt", "total_equity"), ("current_ratio", "current_assets", "current_liabilities")):
+        if out[key]["value"] is not None and not _same_period(st, a, b):
+            out[key] = na("Balance sheet figures are from different dates")
     out["revenue_growth"] = _yoy(st.get("revenue_q"), newest, missing)
     out["eps_growth"] = _yoy(st.get("eps_q"), newest, missing)
 
@@ -153,7 +161,12 @@ def compute(st, price, currency, price_date, fx, today, dividends_ttm=None, beta
     if inactive:
         for key in PRICE_BASED:
             out[key] = na("No recent trading, so ratios that use the price are not shown")
-    return {key: out[key] for key, *_ in METRICS}
+    result = {key: out[key] for key, *_ in METRICS}
+    # For sorting and comparing across listing currencies. Not shown among the ratios.
+    cap, rate = out["market_cap"], fx.get(currency)
+    result["market_cap_cad"] = ok(cap["value"] * rate, cap["as_of"]) if cap["value"] is not None and rate \
+        else na(cap["reason"] or f"No current {currency} exchange rate")
+    return result
 
 
 def _add_note(metric, text):
@@ -170,17 +183,22 @@ def _four_quarters(points, end):
     return sum(p["value"] for p in q)
 
 
-def _net_margin(st, ni, revenue, ratio, on):
-    """Profit and revenue must cover the same twelve months: sources often update one before the other."""
-    a, b = st.get("net_income_ttm"), st.get("revenue_ttm")
-    if ni is None or revenue is None or not a or not b or a[-1]["date"] == b[-1]["date"]:
-        return ratio(ni, revenue, on("net_income_ttm", "revenue_ttm"), 100, "No revenue")
+def _same_period(st, a, b):
+    return st[a][-1]["date"] == st[b][-1]["date"]
+
+
+def _margin(st, field, quarters, profit, revenue, ratio, on, label):
+    """Profit and revenue must cover the same twelve months: sources often update one before the other.
+    Four quarters stand in for whichever trailing figure ends elsewhere, where quarters are known."""
+    a, b = st.get(field), st.get("revenue_ttm")
+    if profit is None or revenue is None or _same_period(st, field, "revenue_ttm"):
+        return ratio(profit, revenue, on(field, "revenue_ttm"), 100, "No revenue")
     for end in sorted((a[-1]["date"], b[-1]["date"]), reverse=True):
-        profit = ni if a[-1]["date"] == end else _four_quarters(st.get("net_income_q"), end)
+        earned = profit if a[-1]["date"] == end else _four_quarters(st.get(quarters), end)
         sales = revenue if b[-1]["date"] == end else _four_quarters(st.get("revenue_q"), end)
-        if profit is not None and sales is not None:
-            return ratio(profit, sales, end, 100, "No revenue")
-    return na("Trailing profit and revenue cover different periods")
+        if earned is not None and sales is not None:
+            return ratio(earned, sales, end, 100, "No revenue")
+    return na(f"Trailing {label} and revenue cover different periods")
 
 
 def _net_income(st, trailing):

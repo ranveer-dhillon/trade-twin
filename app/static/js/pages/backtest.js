@@ -27,10 +27,10 @@ const MEASURES = [
   ["Money invested", (s) => pct(s.exposure_pct, 0)],
 ];
 
-function sideBySide(label, columns, rows) {
+function sideBySide(label, columns, rows, heading = "Measure") {
   return dataTable({
     label, rows, key: (r) => r.name,
-    columns: [{ key: "name", label: "Measure", sortable: false },
+    columns: [{ key: "name", label: heading, sortable: false },
       ...columns.map((c) => ({ key: c.key, label: c.label, numeric: true, sortable: false, cell: (r) => r.cells[c.key] }))],
   });
 }
@@ -40,7 +40,8 @@ function periodTables(run) {
   const periods = [["in_sample", "In sample"], ["out_of_sample", "Out of sample"], ["all", "Whole run"]]
     .filter(([k]) => s[k]).map(([key, label]) => ({ key, label }));
   const cells = (f) => Object.fromEntries(periods.map((p) => [p.key, f(s[p.key])]));
-  const own = sideBySide("Results by period", periods, MEASURES.map(([name, f]) => ({ name, cells: cells((x) => f(x, run.currency)) })));
+  const own = sideBySide("Results by period, this order", periods, MEASURES.map(([name, f]) => ({ name, cells: cells((x) => f(x, run.currency)) })),
+    "This order only");
   const typical = (x, key) => change(run.luck.runs ? run.luck[key]?.median : x.return_pct);
   const holds = [["Return, typical random order", typical], ["Return, this order", (x) => change(x.return_pct)], ["Return, buy and hold", (x) => change(x.buy_hold?.return_pct)],
     [`Return, ${run.benchmark.name}`, (x) => change(x.benchmark?.return_pct)],
@@ -190,27 +191,32 @@ export async function mount(root, { query }, ctx) {
     const settings = `${r.symbols.tested} of ${r.symbols.asked} tickers, ${r.equity[0].date} to ${r.equity.at(-1).date}. `
       + `Stop ${p.stop_atr} ATR, target ${p.target_r} R, ${p.max_hold} days at most, ${p.max_positions} positions, risk ${p.risk_pct}%, `
       + `fee ${num(p.fee)}, slippage ${p.slippage_pct}%.`;
+    // With signals skipped, two different things are on show: the typical random order and the one ranked run.
+    const returns = (typical) => [
+      { label: "Return", value: change(typical ? luck.all.median : s.return_pct), sub: `Buy and hold ${pct(s.buy_hold?.return_pct)}` },
+      { label: "Out of sample return", value: change(typical ? luck.out_of_sample?.median : r.stats.out_of_sample?.return_pct),
+        sub: !r.stats.split_date ? "No split" : `From ${r.stats.split_date}. Buy and hold ${pct(r.stats.out_of_sample?.buy_hold?.return_pct)}` },
+    ];
+    const ownRun = [
+      { label: "Max drawdown", value: pct(s.max_drawdown_pct), sub: `Buy and hold ${pct(s.buy_hold?.max_drawdown_pct)}` },
+      { label: "Trades", value: num(s.trades, 0), sub: `Win rate ${pct(s.win_rate)}` },
+      { label: "Average R", value: num(s.avg_r), sub: `Median ${num(s.median_r)}` },
+      { label: "Runs on these tickers", value: num(r.runs_on_same_tickers, 0), sub: "More runs, more overfitting" },
+    ];
+    const only = luck.runs ? ", this order" : "";
     resultBox.replaceChildren(
       section(`${r.label}: ${setupNames(p.setups)}`, { sub: `Run ${when(r.created_at)}` },
         el("p", settings, { className: "muted small" }),
-        statStrip([
-          { label: luck.runs ? "Typical return" : "Return", value: change(luck.runs ? luck.all.median : s.return_pct),
-            sub: `Buy and hold ${pct(s.buy_hold?.return_pct)}${luck.runs ? `. This order ${pct(s.return_pct)}` : ""}` },
-          { label: luck.runs ? "Typical out of sample" : "Out of sample return",
-            value: change(luck.runs ? luck.out_of_sample?.median : r.stats.out_of_sample?.return_pct),
-            sub: !r.stats.split_date ? "No split" : `From ${r.stats.split_date}. Buy and hold ${pct(r.stats.out_of_sample?.buy_hold?.return_pct)}`
-              + (luck.runs ? `. This order ${pct(r.stats.out_of_sample?.return_pct)}` : "") },
-          { label: "Max drawdown", value: pct(s.max_drawdown_pct), sub: `Buy and hold ${pct(s.buy_hold?.max_drawdown_pct)}` },
-          { label: "Trades", value: num(s.trades, 0), sub: `Win rate ${pct(s.win_rate)}` },
-          { label: "Average R", value: num(s.avg_r), sub: `Median ${num(s.median_r)}` },
-          { label: "Runs on these tickers", value: num(r.runs_on_same_tickers, 0), sub: "More runs, more overfitting" },
-        ]),
+        ...(luck.runs ? [el("h3", `Typical of ${luck.runs} random picking orders`), statStrip(returns(true)),
+          el("h3", "This order only: signals picked by past return")] : []),
+        statStrip([...returns(false), ...ownRun]),
+        ...(luck.runs ? [el("p", "Drawdown, trades, charts and tables below are all from this one order.", { className: "muted small" })] : []),
         ...(luck.runs ? [notice([luck.text, luck.out_of_sample_text].filter(Boolean).join(" "))] : [el("p", luck.reason, { className: "muted small" })]),
         ...r.warnings.map((w) => notice(w, { tone: "info" })), ...gaps),
-      section("Account value", { sub: r.currency }, equity),
-      section("Drawdown", { sub: "Below the highest value so far" }, fall),
+      section(`Account value${only}`, { sub: r.currency }, equity),
+      section(`Drawdown${only}`, { sub: "Below the highest value so far" }, fall),
       section("By period", { sub: r.stats.split_date ? `Split on ${r.stats.split_date}; a trade counts where it was bought` : "No split" }, ...periodTables(r)),
-      section("Trades", { actions: button("Download CSV", { href: `/api/backtests/${r.id}/trades.csv`, icon: "download" }) }, trades));
+      section(`Trades${only}`, { actions: button("Download CSV", { href: `/api/backtests/${r.id}/trades.csv`, icon: "download" }) }, trades));
     await saved();  // lists a new run, and offers to compare others with this one
   }
 
@@ -235,7 +241,7 @@ export async function mount(root, { query }, ctx) {
       clearCharts();
       open = null;
       history.replaceState(null, "", ctx.href("backtest"));  // so a row's link opens that run again
-      resultBox.replaceChildren(section(`Run ${x.id} against run ${y.id}`, { sub: "Whole-run figures" }, sideBySide("Comparison", cols, rows)));
+      resultBox.replaceChildren(section(`Run ${x.id} against run ${y.id}`, { sub: "Whole-run figures of each run's own order, except rows marked typical or random" }, sideBySide("Comparison", cols, rows)));
       resultBox.scrollIntoView({ block: "start" });
     } catch (e) { if (!ctx.signal.aborted) toast(e.message, { tone: "error" }); }
   }
@@ -263,7 +269,7 @@ export async function mount(root, { query }, ctx) {
         { key: "return", label: "This order", numeric: true, cell: (r) => change(r.summary.return_pct), value: (r) => r.summary.return_pct },
         { key: "oos", label: "Typical out of sample", numeric: true, cell: (r) => change(r.summary.typical_out_of_sample_return_pct), value: (r) => r.summary.typical_out_of_sample_return_pct },
         { key: "hold", label: "Buy and hold", numeric: true, cell: (r) => change(r.summary.buy_hold_return_pct), value: (r) => r.summary.buy_hold_return_pct },
-        { key: "trades", label: "Trades", numeric: true, cell: (r) => num(r.summary.trades, 0), value: (r) => r.summary.trades },
+        { key: "trades", label: "Trades, this order", numeric: true, cell: (r) => num(r.summary.trades, 0), value: (r) => r.summary.trades },
         { key: "period", label: "Period", priority: 3, cell: (r) => `${r.from} to ${r.to}`, value: (r) => r.from },
         { key: "created_at", label: "Run at", priority: 3, cell: (r) => when(r.created_at), value: (r) => r.created_at },
       ],

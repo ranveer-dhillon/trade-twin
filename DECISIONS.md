@@ -195,3 +195,14 @@ Newest milestone last. Terms were checked 2026-12-29.
 - API requests started by another website are refused, reads included.
 - The database and safety copies are readable only by the user's own account (macOS and Linux).
 - Accepted: on home Wi-Fi, a hostile device can hold connections open or use up the shared limit of wrong passwords.
+
+## After the calculation review (2026-12-29)
+- Two trailing figures must end on the same date, with revenue rebuilt from quarters if needed, otherwise the ratio is N/A.
+  A balance-sheet figure may be up to one quarter from the trailing period. A ratio of two balance figures needs the same
+  balance sheet.
+- Realised P/L by week counts every exit on its date. Win rate and R count closed trades only.
+- A results estimate that has passed is not shown as the next date.
+- Buy and hold buys a ticker only after 220 bars of its history, when the setups could first trade it. Until then its share
+  waits in cash. Runs saved earlier keep their old figure.
+- Average entry includes entry fees. Average exit is before fees.
+- A position with an unreviewed share split shows no gain, stop or target claims.

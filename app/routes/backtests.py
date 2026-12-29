@@ -182,7 +182,7 @@ class Runner:
             prepared, sessions, p, result, r.oos_pct,
             lambda n: self._step("Checking selection luck", n, backtest.SEEDS))
         self._step("Comparing with buy and hold", 0, 1)
-        holds = backtest.buy_hold(frames, sessions, r.capital, r.slippage_pct)
+        holds = backtest.buy_hold(backtest.tradable(frames), sessions, r.capital, r.slippage_pct)
         index_symbol, index_name = BENCHMARK[code]
         index = self._bars(index_symbol)
         benchmark = benchmark_reason = None
@@ -269,6 +269,12 @@ def warnings(r, out, frames, sessions, requested, currency, missing, short, runs
                      "most signals skipped, a small change to the settings can change the result a lot.")
     found.append(f"Fees came to {stats['fees_paid']:,.0f} {currency} and are in the results; spreads beyond the "
                  "slippage setting, borrowing and taxes are not.")
+    late = backtest.joined_later(frames, sessions)
+    if late:
+        named = ", ".join(f"{s} {day}" if day else f"{s} not in this period" for day, s in late[:8])
+        found.append(f"Buy and hold buys a ticker only once the setups could have: after {signals.WARMUP} days of "
+                     f"its history. Until then its share waits in cash. Joined later ({len(late)}): {named}"
+                     f"{f' and {len(late) - 8} more' if len(late) > 8 else ''}.")
     stale = sum(f.index[-1] < sessions[-1] for f in frames.values())
     if stale:
         found.append(f"{stale} tickers have prices that end before {sessions[-1]}.")

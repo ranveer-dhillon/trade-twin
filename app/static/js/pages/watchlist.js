@@ -14,9 +14,17 @@ export const icon = "list";
 export const styles = true;
 
 const AUTO = 30;  // tickers fetched one by one without being asked
-const COLS = [["change_1d", "1 day", "%", 1], ["change_20d", "20 sessions", "%", 2], ["rsi", "RSI", "n", 2], ["from_high", "From 52w high", "%", 3], ["rel_volume", "Volume ÷ avg", "x", 3], ["pe", "P/E", "x", 3], ["revenue_growth", "Rev. growth", "%", 3], ["market_cap", "Market cap", "money", 3]];
+const COLS = [["change_1d", "1 day", "%", 1], ["change_20d", "20 sessions", "%", 2], ["rsi", "RSI", "n", 2], ["from_high", "From 52w high", "%", 3], ["rel_volume", "Volume ÷ avg", "x", 3], ["pe", "P/E", "x", 3], ["revenue_growth", "Rev. growth", "%", 3], ["market_cap", "Market cap, sorted in CAD", "money", 3]];
 const trend = (r) => r.uptrend == null ? "N/A" : r.uptrend ? "Up" : "Not up";
 let leave = () => {};
+
+// In the listing's currency, with the CAD figure the column is sorted by.
+function marketCap(r) {
+  if (r.market_cap == null) return "N/A";
+  const box = el("span", `${fmt(r.market_cap, "money")} ${r.currency}`);
+  if (r.currency !== "CAD") box.append(el("small", r.market_cap_cad == null ? "no CAD rate" : `${fmt(r.market_cap_cad, "money")} CAD`));
+  return box;
+}
 
 const MARKUP = `
 <div id="head"></div>
@@ -128,8 +136,9 @@ export async function mount(root, params, ctx) {
     columns: [
       { key: "symbol", label: "Ticker", value: (r) => r.symbol, cell: (r) => [el("b", r.symbol), el("small", r.r?.name ?? ""), r.note ? el("small", `Note: ${r.note}`) : ""] },
       { key: "close", label: "Price", numeric: true, priority: 1, value: (r) => r.r?.close, cell: cell((r) => price(r.close, r.currency)) },
-      ...COLS.map(([k, label, u, priority]) => ({ key: k, label, numeric: true, priority, value: (r) => r.r?.[k],
-        cell: cell((r) => k === "change_1d" ? change(r[k], { digits: 1 }) : fmt(r[k], u)) })),
+      ...COLS.map(([k, label, u, priority]) => ({ key: k, label, numeric: true, priority,
+        value: (r) => k === "market_cap" ? r.r?.market_cap_cad : r.r?.[k],
+        cell: cell((r) => k === "change_1d" ? change(r[k], { digits: 1 }) : k === "market_cap" ? marketCap(r) : fmt(r[k], u)) })),
       { key: "uptrend", label: "Trend", priority: 3, value: (r) => r.r && trend(r.r), cell: cell(trend) },
       { key: "setups", label: "Setup", value: (r) => r.r?.setups.join(), cell: cell((r) => r.setups.map((s) => SETUP[s]).join(", ") || "None") },
       { key: "earnings", label: "Earnings", value: (r) => earnings[r.symbol]?.next, cell: (r) => {

@@ -60,6 +60,17 @@ export async function mount(root, { arg, query }, ctx) {
     });
   }
 
+  function partialTable(rows) {
+    return dataTable({
+      label: "Partial exits this week", rows, key: (x) => `${x.id} ${x.date}`, href: (x) => ctx.href("journal", String(x.id)),
+      columns: [
+        { key: "symbol", label: "Ticker", value: (x) => x.symbol, cell: (x) => [el("b", x.symbol), el("small", x.date)] },
+        { key: "shares", label: "Shares sold", numeric: true, value: (x) => x.shares, cell: (x) => String(+x.shares.toFixed(4)) },
+        { key: "pnl", label: "P/L (CAD)", numeric: true, priority: 1, value: (x) => x.pnl_cad, cell: (x) => change(x.pnl_cad, { suffix: "" }) },
+      ],
+    });
+  }
+
   async function tradesView() {
     const all = await ctx.api("/journal");
     const tags = [...new Set(all.flatMap((t) => t.entry?.tags ?? []))].sort();
@@ -79,8 +90,8 @@ export async function mount(root, { arg, query }, ctx) {
     const t = d.trade, e = t.entry ?? {}, c = t.currency ?? "";
     const stats = statStrip([
       { label: "Opened", value: t.opened, sub: t.closed ? `closed ${t.closed}` : `open, ${+t.open_shares.toFixed(4)} shares` },
-      { label: "Average entry", value: cost(t.closed ? t.avg_entry : t.avg_cost), sub: c },
-      { label: "Average exit", value: cost(t.avg_exit), sub: c },
+      { label: "Average entry", value: cost(t.entry_cost), sub: `${c}, entry fees included${t.closed ? "" : ", shares still held"}` },
+      { label: "Average exit", value: cost(t.avg_exit), sub: `${c}, before fees` },
       { label: "Realised P/L", value: change(t.realized_pnl, { suffix: ` ${c}`, missing: "Nothing sold" }), sub: t.realized_pnl_cad == null ? t.cad_reason : c === "CAD" ? null : change(t.realized_pnl_cad, { suffix: " CAD" }) },
       { label: "R multiple", value: r(t.r_multiple), sub: t.r_multiple == null ? t.r_reason : `measured against the plan stop` },
     ]);
@@ -131,7 +142,9 @@ export async function mount(root, { arg, query }, ctx) {
       { label: "Average win", value: money(s.avg_win_cad) },
       { label: "Average loss", value: money(s.avg_loss_cad) },
       { label: "Profit factor", value: s.profit_factor == null ? "N/A" : num(s.profit_factor, 2), sub: s.profit_factor == null ? s.reasons.profit_factor ?? s.reasons.cad : "gross wins / gross losses" },
-      { label: "Realised P/L", value: money(s.pnl_cad) },
+      { label: "Realised P/L, closed trades", value: money(s.pnl_cad), sub: !s.open_realized_count ? null
+        : s.open_realized_cad == null ? "Partial exits of open trades are not included"
+          : `Not included: ${num(s.open_realized_cad)} CAD from partial exits of open trades` },
       { label: "Max drawdown", value: s.max_drawdown_cad == null ? "N/A" : `${num(s.max_drawdown_cad)} CAD`, sub: "fall from a peak of realised P/L" },
     ]);
   }
@@ -185,12 +198,13 @@ export async function mount(root, { arg, query }, ctx) {
       };
       holder.replaceChildren(
         statStrip([
-          { label: "Closed", value: String(s.trades_closed), sub: `${s.wins} won, ${s.losses} lost` },
-          { label: "Realised P/L", value: change(s.pnl_cad, { suffix: " CAD" }), sub: s.pnl_cad == null ? s.reason : null },
-          { label: "Average R", value: r(s.avg_r), sub: s.avg_r == null ? s.reason : null },
+          { label: "Trades closed", value: String(s.trades_closed), sub: `${s.wins} won, ${s.losses} lost` },
+          { label: "Realised P/L, all exits", value: change(s.pnl_cad, { suffix: " CAD" }), sub: s.pnl_reason ?? "by exit date, partial exits included" },
+          { label: "Average R, closed trades", value: r(s.avg_r), sub: s.avg_r == null ? s.reason : null },
           { label: "Opened", value: String(w.opened.length) },
         ]),
         section("Closed this week", {}, tradeTable(w.closed, "Closed this week", "Nothing closed this week.")),
+        ...(w.partial_exits.length ? [section("Partial exits this week", { sub: "The trade stayed open past this week" }, partialTable(w.partial_exits))] : []),
         section("Opened this week", {}, tradeTable(w.opened, "Opened this week", "Nothing opened this week.")),
         section("Review", { sub: `${w.week_start} to ${w.week_end}` }, form));
     };

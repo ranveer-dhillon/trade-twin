@@ -16,7 +16,7 @@ Change a contract here only through the lead. **Planned** means not built: no st
 | `app/data.py` | `DataService`: `daily(symbol, intraday) -> (bars, meta)`, `cached(symbol)` (no network), `statements`, `estimates`, `fx()`, `reference(key, source, loader, ttl)`, `yahoo(loader)` |
 | `app/research.py` | `Research`: `snapshot`, `row`, `cached_rows(symbols)`, `symbols_for(lists)`; holds `scan` |
 | `app/listings.py` | `LISTS`, `UNIVERSE`, `BENCHMARK`, `market_of` |
-| `app/bars.py` | `completed(bars, symbol, fetched_at)`, `weekly(...)`, `completed_weeks(...)` |
+| `app/bars.py` | `completed(bars, symbol, fetched_at)`, `weekly(...)` |
 | `app/signals.py` | `evaluate(bars, multiple)`, `explain(row, setup)`, `enabled_matches`, `RULES`, `SETUPS`: the only setup rules |
 | `app/positions.py` | `build(executions, plans, currencies)`, `validate_execution`, `check_symbol`, `oversold` |
 | `app/money.py` | `latest(data, ccy)`, `on_date(db, data, ccy, day)`, `to_cad(amount, ccy, rate)`, `pick_rate` |
@@ -77,7 +77,7 @@ the shell goes to `#login`).
   (or `_account`) with `fx_rate`, `fx_date`. Percentages are percent units (5 = 5%).
 - **Symbols:** always through `symbols.normalize` (`AAPL`, `BRK-B`, `SHOP.TO`, `^GSPC`).
 - **Pagination:** `?limit=` (default 50, max 500) `&before=<id>` newest first; reply `{items, next}` (`next` null at the end).
-- **Look-ahead:** setups and statistics use `bars.completed` (weekly: `completed_weeks`) and `signals.evaluate`.
+- **Look-ahead:** setups and statistics use `bars.completed` (weekly: `weekly(...).complete`) and `signals.evaluate`.
   A backtest decision on bar t fills no earlier than bar t+1.
 - **Cross-feature links** are route queries, never imports: `#chart/SYM?tf=1w`, `#compare?symbols=A,B`,
   `#plans?new=SYM&entry=&stop=&setup=`, `#journal/<execution_id>`, `#alerts?new=SYM&price=`,
@@ -119,7 +119,6 @@ atr_pct?%, from_high?%, rel_volume?x, dollar_volume?, uptrend?, pullback?, break
 | GET `/api/search` | `q` | `{results:[{symbol,name}], source, fetched_at, stale}`; 503 |
 | GET `/api/chart/{sym}` | | `{meta:{symbol,name?,currency,exchange?,kind?,provider,fetched_at,last_bar,partial_last_bar,status,expected_session,warning?,dividends_ttm?,tradingview_url?}, bars:[{time,open,high,low,close,adj_close,volume?,sma20?,sma50?,sma200?,rsi14?,atr14?,vol_avg20?}], executions:[row]}`; 404, 422, 503 |
 | GET `/api/row/{sym}` | | `Row`; 404, 503 |
-| GET `/api/quote/{sym}` | | snapshot fields + `symbol,status,warning?,fetched_at,provider`; 404, 503 |
 | GET `/api/fundamentals/{sym}` | | `{symbol,currency,sector?,industry?,metrics:[{key,label,unit,group,value?,reason?,as_of?,note?}], revisions_30d?, statements:{period?,source,fetched_at?,stale,warning?}, estimates:{available,error?}}` |
 | GET `/api/peers/{sym}` | | `{reason?, basis, rows:[Row], failed:[sym]}` |
 | GET `/api/home` | | `{markets:[{name,open,changes_at}], data:{universe,downloaded,stale}, setups:{breakout:[Row],pullback:[Row]}, trades:[execution]}` |
@@ -169,12 +168,12 @@ Plans, heat, import, journal, reviews
 |---|---|---|
 | GET/POST `/api/plans`; PUT/DELETE `/api/plans/{id}` | `{symbol,setup?,entry,stop,targets:[num],shares?,status?,notes?}`; long only, stop < entry | `{id,…same, currency, reward_to_risk:[num], risk_per_share, risk_cad?, suggested_shares?, sizing_reason?, fx_rate?, fx_date?, created_at, updated_at}` |
 | GET `/api/positions` | | `positions.build` result plus per open position `last?, status, unrealized_pnl?, unrealized_pnl_cad?, reason?` |
-| GET `/api/heat` | | `{account_currency, account_size?, positions:[{symbol,shares,last?,stop?,risk_account?,value_account?,reason?}], total_risk_account?, total_risk_pct?, unknown:[sym], fx_date?}` |
+| GET `/api/heat` | | `{account_currency, account_size?, positions:[{symbol,shares,last?,stop?,risk_account?,value_account?,reason?}], total_risk_account?, total_risk_pct?, unknown:[sym], fx_date?, fx_rates}` |
 | POST `/api/import/preview`, `/api/import` | `{csv (≤2 MB), mapping?, source}` | `{columns, mapping, rows:[{line,execution?,status:new\|duplicate\|rejected,reason?}]}` / `{imported, duplicates, rejected}`. Uses `positions.validate_execution`; `fingerprint` de-duplicates |
 | POST `/api/executions` | adds `fees?, plan_id?` | as present |
 | GET `/api/journal`; GET/PUT `/api/journal/{execution_id}` | `tag?, symbol?` ; `{plan_id?,setup?,thesis?,review?,tags?}` | `[trade + entry]` / entry `{…, has_snapshot}` |
 | GET/PUT `/api/journal/{execution_id}/snapshot` | body `image/png` ≤2 MB | PNG / 204; 413, 415 |
-| GET `/api/reviews`; GET/PUT `/api/reviews/{monday}` | `{went_well?,went_wrong?,next_week?}` | `{week_start,…, stats:{trades_closed,wins,losses,pnl_cad?,avg_r?,reason?}}` |
+| GET `/api/reviews`; GET/PUT `/api/reviews/{monday}` | `{went_well?,went_wrong?,next_week?}` | `{week_start,…, stats:{trades_closed,wins,losses,pnl_cad?,pnl_reason?,avg_r?,reason?}, partial_exits}` |
 
 Fundamentals trends, news, filings, calendar, brief
 

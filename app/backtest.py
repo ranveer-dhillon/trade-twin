@@ -245,6 +245,21 @@ def selection_luck(prepared, sessions, p, result, oos_pct, check=lambda run: Non
     return out
 
 
+def tradable(frames):
+    """Each symbol from the first open at which the strategy could have bought it: a signal needs WARMUP bars."""
+    return {symbol: frame.iloc[signals.WARMUP:] for symbol, frame in frames.items()}
+
+
+def joined_later(frames, sessions):
+    """[(date, symbol)] for symbols the strategy could only buy after the second session, or never."""
+    out = []
+    for symbol, frame in tradable(frames).items():
+        first = frame.index[0] if len(frame) else None
+        if first is None or first > sessions[1]:  # the first fill of a run is at the second session
+            out.append((first if first and first <= sessions[-1] else None, symbol))
+    return sorted(out, key=lambda x: (x[0] is None, x[0] or "", x[1]))
+
+
 def buy_hold(frames, sessions, capital, slippage_pct):
     """Equal money in each symbol, bought at its first open in the period and kept. Fractional
     shares, no fees; a symbol waits in cash until its first bar."""

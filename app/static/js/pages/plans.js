@@ -158,7 +158,7 @@ export async function mount(root, { query }, ctx) {
       result.replaceChildren(statStrip(rows),
         ...(s.sizing_reason ? [s.account_size == null ? settingsNotice(s.sizing_reason) : notice(s.sizing_reason)] : []),
         ...s.warnings.map((w) => notice(w)),
-        ...(s.fx_rate ? [el("p", `1 ${s.currency} = ${num(s.fx_rate, 4)} CAD, Bank of Canada ${s.fx_date}. Fees are not included.`, { className: "muted small" })] : [el("p", "Fees are not included.", { className: "muted small" })]));
+        ...(s.fx_rate ? [el("p", `1 ${s.fx_currency} = ${num(s.fx_rate, 4)} CAD, Bank of Canada ${s.fx_date}. Fees are not included.`, { className: "muted small" })] : [el("p", "Fees are not included.", { className: "muted small" })]));
     }
 
     form.oninput = () => { clearTimeout(timer); timer = setTimeout(preview, 300); };
@@ -232,7 +232,7 @@ export async function mount(root, { query }, ctx) {
       ...[...h.warnings, ...h.data_warnings].map((w) => notice(w)),
       ...(h.account_size == null ? [settingsNotice("Set your account size to see risk as a share of the account.")] : []),
       stats, table,
-      el("p", [`Prices: Yahoo Finance, oldest fetched ${when(fetched)}.`, h.fx_date && `Exchange rates: Bank of Canada ${h.fx_date}.`, "Risk is from the last price to the stop; a gap can lose more."].filter(Boolean).join(" "), { className: "muted small" }),
+      el("p", [`Prices: Yahoo Finance, oldest fetched ${when(fetched)}.`, ...h.fx_rates.map((x) => `1 ${x.currency} = ${num(x.rate, 4)} CAD, Bank of Canada ${x.date}.`), "Risk is from the last price to the stop; a gap can lose more."].filter(Boolean).join(" "), { className: "muted small" }),
       el("div", "", { className: "cols" }),
     ].map((n) => { if (n.className === "cols") n.append(section("Sector exposure", {}, sectors), section("Correlation", { sub: "daily returns, last 60 shared sessions" }, pairs)); return n; });
   }

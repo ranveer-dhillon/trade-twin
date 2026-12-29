@@ -129,7 +129,6 @@ def fred_events(today):
 
 # -- next earnings date ---------------------------------------------------------
 YEAR = timedelta(days=364)  # 52 weeks: keeps the weekday
-OVERDUE_DAYS = 10
 MIN_PAST = 3
 
 
@@ -151,6 +150,6 @@ def estimate_next(releases, today):
         if not gaps:
             return None, "Past releases follow no regular pattern"
         guess, how = last + timedelta(days=round(median(gaps))), "the usual gap after the last release"
-    if (today - guess).days > OVERDUE_DAYS:
-        return None, f"Expected around {guess.isoformat()}, but no release has been seen"
+    if guess < today:  # a day that has passed is not the next one
+        return None, f"Expected around {guess.isoformat()}, not seen yet"
     return guess.isoformat(), how

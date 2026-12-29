@@ -185,7 +185,7 @@ def test_estimate_falls_back_to_the_gap_and_refuses_when_unsure():
     assert events.estimate_next(PAST[:2], TODAY)[0] is None
     assert events.estimate_next(PAST, date(2027, 9, 1))[0] is None
     day, why = events.estimate_next(PAST, date(2027, 2, 20))
-    assert day is None and "no release has been seen" in why
+    assert day is None and "not seen yet" in why
 
 
 def test_earnings_view_confirmed_beats_estimate():
@@ -285,7 +285,7 @@ def test_regime_rules():
 def test_attention():
     r = {"close": 100, "atr_pct": 2, "sma50": 105, "status": "current", "as_of": "x"}
     say = lambda plan, e=None: " ".join(home.attention({}, r, plan, e, "2027-01-28"))
-    assert "No stop" in say(None) and "below the 50-day" in say(None)
+    assert "No plan with a stop" in say(None) and "below the 50-day" in say(None)
     assert "at or below the stop" in say({"stop": 101}) and "within one daily range" in say({"stop": 99})
     assert "reached the target 99" in say({"stop": 50, "targets": [99, 120]})
     assert "Results estimated" in say({"stop": 50}, {"next": "2027-01-05", "estimated": True})
@@ -352,7 +352,7 @@ def test_home_and_brief_use_downloads_only(env, offline):  # noqa: F811
     h, b = env.http.get("/api/home").json(), env.http.get("/api/brief").json()
     assert len(env.market.calls) == calls  # nothing was fetched
     assert h["breadth"]["count_sma50"] > 50 and h["indexes"][0]["reason"] == "Not downloaded yet"
-    assert b["positions"][0]["symbol"] == "RY.TO" and "No stop" in b["positions"][0]["reasons"][0]
+    assert b["positions"][0]["symbol"] == "RY.TO" and "No plan with a stop" in b["positions"][0]["reasons"][0]
     assert b["sectors"] and b["gaps"]
 
 

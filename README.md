@@ -178,7 +178,7 @@ macOS and Linux:
 ## Known limits
 
 - **The setups have no proven edge.** In test runs over late 2022 to December 2026, all four setup and market
-  combinations typically trailed buy and hold by a wide margin (about 4% to 38% against 120% to 127%).
+  combinations typically trailed buy and hold by a wide margin (about 4% to 38% against 109% to 125%).
 - Backtests use only downloaded prices, ignore dividends and delisted companies, and the lists hold today's members,
   so results are flattered. A signal fills at the next open.
 - Yahoo data is unofficial, may be delayed (assume 15 minutes or more) and can stop working without notice. Both

@@ -39,7 +39,7 @@ def test_ratios():
     want = dict(market_cap=4000, pe=20, ps=4, pb=5, ev_ebitda=(4000 + 200 - 100) / 300, gross_margin=60, operating_margin=25,
                 net_margin=20, roe=25, roic=100 * 250 * 0.8 / 1000, fcf=150, debt_equity=0.25, current_ratio=2, dividend_yield=2.5)
     assert {k: m[k]["value"] for k in want} == pytest.approx(want, abs=1e-3)
-    assert list(m) == [x[0] for x in metrics.METRICS]
+    assert list(m) == [x[0] for x in metrics.METRICS] + ["market_cap_cad"]
 
 
 def test_listing_in_another_currency():
