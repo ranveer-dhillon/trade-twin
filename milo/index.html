@@ -4,14 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Jarvis</title>
-<link rel="stylesheet" href="/jarvis.css">
+<title>Milo</title>
+<link rel="stylesheet" href="/milo.css">
 </head>
 <body>
+<canvas id="sky" aria-hidden="true"></canvas>
 <header>
-  <h1>JARVIS</h1>
+  <h1>MILO</h1>
   <label class="pick"><span class="sr">Session</span><select id="sessions"></select></label>
   <span id="link" class="link" role="status"></span>
+  <button id="effects" type="button" aria-pressed="true">Effects on</button>
   <button id="voice" type="button" aria-pressed="false">Voice off</button>
 </header>
 <p id="notice" class="notice" role="status" hidden></p>
@@ -26,6 +28,6 @@
   <section class="panel feed" aria-label="Important events"><h2>Important events</h2><ol id="events"></ol></section>
 </main>
 <footer id="source"></footer>
-<script type="module" src="/jarvis.js"></script>
+<script type="module" src="/milo.js"></script>
 </body>
 </html>

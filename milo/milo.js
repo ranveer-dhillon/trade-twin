@@ -37,11 +37,96 @@ function span(s) {
 const count = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
 async function get(path) {
-  const r = await fetch(path, { signal: AbortSignal.timeout(20000), headers: { "X-Jarvis-Key": sessionStorage.getItem("key") ?? "" } });
+  const r = await fetch(path, { signal: AbortSignal.timeout(20000), headers: { "X-Milo-Key": sessionStorage.getItem("key") ?? "" } });
   if (r.status === 401) throw new Error("key");
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
 }
+
+/* ---------- effects: decoration only, and faster while more agents are working ---------- */
+const effects = { on: false, active: 0 }, watched = { session: null, at: 0 };
+function wave(kind) {
+  if (!effects.on) return;
+  const ring = svg("circle", { cx: 320, cy: 280, r: 230, class: `wave ${kind}` });
+  ring.addEventListener("animationend", () => ring.remove());
+  requestAnimationFrame(() => $("reactor").append(ring));  // after any redraw, which would remove it
+}
+const sky = (() => {
+  const canvas = $("sky"), g = canvas.getContext("2d");
+  let w = 0, h = 0, dots = [], frame = 0, before = 0, speed = 1, time = 0, mouse = null;
+  const size = () => {
+    const scale = Math.min(devicePixelRatio, 1.5);
+    w = innerWidth; h = innerHeight;
+    canvas.width = w * scale; canvas.height = h * scale;
+    g.setTransform(scale, 0, 0, scale, 0, 0);
+    dots = Array.from({ length: Math.min(90, Math.round(w * h / 15000)) }, () => ({ x: Math.random() * w, y: Math.random() * h, vx: Math.random() - .5, vy: Math.random() - .5, r: .8 + Math.random() * 1.6 }));
+    paint(0);
+  };
+  function paint(dt) {
+    speed += ((1 + Math.min(effects.active, 5) * .6) - speed) * .03;
+    time += dt * speed;
+    g.fillStyle = "#0c0b10";
+    g.fillRect(0, 0, w, h);
+    for (const [px, py, r, tone] of [[.25, .2, .6, "124, 77, 255"], [.8, .75, .55, "90, 50, 170"], [.6, .1, .4, "70, 64, 92"]]) {  // slow clouds of light
+      const x = w * (px + .1 * Math.sin(time * .1 + px * 9)), y = h * (py + .12 * Math.cos(time * .08 + py * 7)), R = Math.max(w, h) * r;
+      const cloud = g.createRadialGradient(x, y, 0, x, y, R);
+      cloud.addColorStop(0, `rgba(${tone}, .17)`);
+      cloud.addColorStop(1, `rgba(${tone}, 0)`);
+      g.fillStyle = cloud;
+      g.fillRect(0, 0, w, h);
+    }
+    g.lineWidth = 1;  // a floor of lines moving towards you
+    const horizon = h * .62;
+    for (let i = 0; i < 14; i++) {
+      const depth = (i + time * .25 % 1) / 14, y = horizon + (h - horizon) * depth ** 2.2;
+      g.strokeStyle = `rgba(140, 100, 255, ${.17 * depth})`;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+    }
+    const fade = g.createLinearGradient(0, horizon, 0, h);
+    fade.addColorStop(0, "rgba(140, 100, 255, 0)");
+    fade.addColorStop(1, "rgba(140, 100, 255, .15)");
+    g.strokeStyle = fade;
+    g.beginPath();
+    for (let i = -12; i <= 12; i++) { g.moveTo(w / 2 + i * w * .035, horizon); g.lineTo(w / 2 + i * w * .16, h); }
+    g.stroke();
+    for (const d of dots) {
+      d.x = (d.x + d.vx * dt * 16 * speed + w) % w;
+      d.y = (d.y + d.vy * dt * 16 * speed + h) % h;
+      g.fillStyle = "rgba(190, 160, 255, .6)";
+      g.beginPath(); g.arc(d.x, d.y, d.r, 0, 7); g.fill();
+    }
+    const link = (a, b, reach, strength) => {
+      const far = Math.hypot(a.x - b.x, a.y - b.y);
+      if (far > reach) return;
+      g.strokeStyle = `rgba(160, 120, 255, ${strength * (1 - far / reach)})`;
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    };
+    dots.forEach((a, i) => { for (let j = i + 1; j < dots.length; j++) link(a, dots[j], 120, .28); if (mouse) link(a, mouse, 190, .55); });
+  }
+  function tick(t) {
+    frame = requestAnimationFrame(tick);
+    if (t - before < 32) return;  // 30 a second is smooth enough and easy on the battery
+    paint(Math.min((t - before) / 1000, .1));
+    before = t;
+  }
+  addEventListener("resize", size);
+  addEventListener("pointermove", (e) => { mouse = e.pointerType === "mouse" ? { x: e.clientX, y: e.clientY } : null; }, { passive: true });
+  document.documentElement.addEventListener("pointerleave", () => { mouse = null; });
+  size();
+  return { run(on) { cancelAnimationFrame(frame); if (on) frame = requestAnimationFrame(tick); else paint(0); } };
+})();
+function setEffects(on) {
+  effects.on = on;
+  document.body.classList.toggle("calm", !on);
+  $("effects").textContent = on ? "Effects on" : "Effects off";
+  $("effects").setAttribute("aria-pressed", on);
+  sky.run(on);
+}
+const remember = (v) => { try { return v === undefined ? localStorage.getItem("effects") : localStorage.setItem("effects", v); } catch { return null; } };
+$("effects").addEventListener("click", () => { setEffects(!effects.on); remember(effects.on ? "on" : "off"); if (state?.session) draw(); });
+setEffects(remember() ? remember() === "on" : !matchMedia("(prefers-reduced-motion: reduce)").matches);
+$("main").classList.add("enter");
+setTimeout(() => $("main").classList.remove("enter"), 2500);
 
 /* ---------- drawing ---------- */
 function rosterRow(a) {
@@ -50,6 +135,7 @@ function rosterRow(a) {
   b.append(el("span", a.status === "finished" && a.id !== "lead" ? `${when}, ${count(a.calls, "step")}` : a.status === "finished" ? a.doing : `${a.doing} (${when})`, "sub"));
   b.type = "button";
   b.dataset.id = a.id;
+  b.classList.toggle("busy", a.status === "working");
   b.setAttribute("aria-current", a.id === selected);
   return el("li", "", a.id === "lead" || a.parent === "lead" ? "" : "child", b);
 }
@@ -59,14 +145,25 @@ function reactor(agents) {
   const live = agents.filter((a) => a.status === "working" || a.status === "asking" || a.status === "waiting").length;
   box.classList.toggle("still", !live);
   box.setAttribute("aria-label", `${count(agents.length - 1, "agent")} around the lead, ${live} active`);
-  out.push(svg("circle", { cx, cy, r: 190, class: "faint" }), svg("circle", { cx, cy, r: 96, class: "faint" }),
+  const stop = (offset, opacity) => svg("stop", { offset, "stop-color": "#7c4dff", "stop-opacity": opacity });
+  out.push(svg("defs", {}, svg("radialGradient", { id: "glow" }, stop("0%", .75), stop("45%", .22), stop("100%", 0)),
+    svg("linearGradient", { id: "beam", x1: 0, y1: 0, x2: 0, y2: 1 }, stop("0%", 0), stop("100%", .42))),
+    svg("circle", { cx, cy, r: 170, fill: "url(#glow)", class: "halo" }),
+    svg("path", { d: `M${cx} ${cy}L${cx + 164.5} ${cy - 95}A190 190 0 0 1 ${cx + 190} ${cy}Z`, fill: "url(#beam)", class: "spin fast sweep" }),
+    svg("circle", { cx, cy, r: 236, class: "deep spin slow", "stroke-width": 1, "stroke-dasharray": "2 14", opacity: .8 }),
+    svg("circle", { cx, cy, r: 212, class: "deep spin back", "stroke-width": 1.5, "stroke-dasharray": "120 60 30 123", opacity: .55 }),
+    svg("circle", { cx, cy, r: 126, class: "deep spin", "stroke-width": 1, "stroke-dasharray": "3 9" }),
+    svg("circle", { cx, cy, r: 190, class: "faint" }), svg("circle", { cx, cy, r: 96, class: "faint" }),
     svg("circle", { cx, cy, r: 78, class: "arc spin", "stroke-width": 7, "stroke-dasharray": "38 11" }),
     svg("circle", { cx, cy, r: 60, class: "arc spin back", "stroke-width": 1.5, "stroke-dasharray": "90 18 20 18" }));
   const place = new Map([["lead", [cx, cy]]]), subs = agents.slice(1);
   subs.forEach((a, i) => { const t = -Math.PI / 2 + 2 * Math.PI * i / subs.length; place.set(a.id, [cx + 190 * Math.cos(t), cy + 190 * Math.sin(t), t]); });
   for (const a of subs) {
     const [x, y, t] = place.get(a.id), [px, py] = place.get(a.parent) ?? [cx, cy], fromLead = px === cx && py === cy;
-    out.push(svg("line", { x1: fromLead ? cx + 98 * Math.cos(t) : px, y1: fromLead ? cy + 98 * Math.sin(t) : py, x2: x, y2: y, class: `spoke ${a.status === "working" ? "on" : ""}` }));
+    const x1 = fromLead ? cx + 98 * Math.cos(t) : px, y1 = fromLead ? cy + 98 * Math.sin(t) : py;
+    out.push(svg("line", { x1, y1, x2: x, y2: y, class: `spoke ${a.status === "working" ? "on" : ""}` }));
+    if (a.status === "working" && effects.on) out.push(svg("circle", { r: 3.5, class: "spark" },
+      ...[["cx", x1, x], ["cy", y1, y]].map(([attributeName, from, to]) => svg("animate", { attributeName, from, to, dur: "1.3s", repeatCount: "indefinite" }))));
   }
   const middle = svg("text", { x: cx, y: cy + 6, class: "big", "text-anchor": "middle" });
   middle.textContent = live;
@@ -77,6 +174,7 @@ function reactor(agents) {
   subs.forEach((a) => {
     const [x, y, t] = place.get(a.id), right = Math.cos(t) > 0.15, left = Math.cos(t) < -0.15;
     const g = svg("g", { class: `node ${a.status}`, "data-id": a.id }, svg("circle", { cx: x, cy: y, r: 11 }), svg("circle", { cx: x, cy: y, r: 5, class: "dot" }));
+    if (a.status === "working" || a.status === "asking") g.prepend(svg("circle", { cx: x, cy: y, r: 11, class: "ping" }));
     if (a.id === selected) g.append(svg("circle", { cx: x, cy: y, r: 17, class: "sel" }));
     const label = svg("text", { x: x + (right ? 22 : left ? -22 : 0), y: right || left ? y + 4 : y + (Math.sin(t) > 0 ? 34 : -24), "text-anchor": right ? "start" : left ? "end" : "middle" });
     label.textContent = a.name.length > 15 ? a.name.slice(0, 14).trimEnd() + "…" : a.name;
@@ -86,6 +184,7 @@ function reactor(agents) {
     if (subs.length <= 20 || a.id === selected) g.append(label);  // more would overlap; the list has every name
     out.push(g);
   });
+  effects.active = live;
   box.replaceChildren(...out);
 }
 
@@ -101,12 +200,17 @@ function draw() {
   $("agents").replaceChildren(...[...agents].sort((a, b) => rank(a) - rank(b)).map(rosterRow));  // busy ones first
   if (focus) $("agents").querySelector(`[data-id="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
   // Redrawing restarts the ring's motion, so only when something in it changed.
-  const key = JSON.stringify([selected, agents.map((a) => [a.id, a.status, a.name])]);
+  const key = JSON.stringify([effects.on, selected, agents.map((a) => [a.id, a.status, a.name])]);
   if (key !== drawn) { drawn = key; reactor(agents); }
   const sum = (k) => agents.reduce((n, a) => n + a[k], 0);
   $("totals").replaceChildren(...[["Steps taken", sum("calls")], ["Failed steps", sum("errors")], ["Reports in", agents.filter((a) => a.report).length], ["Tokens written", sum("tokens")]]
     .map(([k, v]) => el("div", "", "", el("dt", k), el("dd", v.toLocaleString()))));
-  if (changed("events", events)) $("events").replaceChildren(...(events.length ? events.map((e) => el("li", "", "", el("time", clock(e.at)),
+  // A ring goes out for each real event that arrives while you watch.
+  const first = watched.session !== s.id, fresh = first ? [] : events.filter((e) => e.at > watched.at);
+  watched.session = s.id;
+  watched.at = Math.max(first ? 0 : watched.at, ...events.map((e) => e.at));
+  if (first) wave(""); else if (fresh.length) wave(fresh[0].kind);
+  if (changed("events", events)) $("events").replaceChildren(...(events.length ? events.map((e) => el("li", "", fresh.includes(e) ? "new" : "", el("time", clock(e.at)),
     el("span", "", "", el("span", e.text, e.kind), el("span", e.name, "sub")))) : [el("li", "Nothing yet.")]));
   $("source").textContent = `Read from ${state.source}. Read only. "Quiet" means nothing was recorded for two minutes: the agent may be on a long step, waiting for your permission, or stopped.`;
 }
@@ -159,7 +263,7 @@ $("voice").addEventListener("click", () => {
   speaking = !speaking;
   $("voice").textContent = speaking ? "Voice on" : "Voice off";
   $("voice").setAttribute("aria-pressed", speaking);
-  if (speaking) say("Jarvis online."); else speechSynthesis.cancel();
+  if (speaking) say("Milo online."); else speechSynthesis.cancel();
 });
 
 /* ---------- updating ---------- */
@@ -189,11 +293,11 @@ async function refresh() {
     const id = selected, d = saved ? saved.agents[id] : await get(`/api/agent?session=${encodeURIComponent(state.session.id)}&id=${encodeURIComponent(id)}`);
     if (id === selected) drawDetail(state.agents.find((a) => a.id === id), d);
   } catch (e) {
-    link(e.message === "key" ? "Locked" : "Not connected. Is Jarvis still running?", true);
+    link(e.message === "key" ? "Locked" : "Not connected. Is Milo still running?", true);
     if (e.message === "key") {
       $("main").hidden = true;
       $("notice").hidden = false;
-      $("notice").textContent = "Open the whole link shown in the Jarvis window. It changes each time Jarvis starts.";
+      $("notice").textContent = "Open the whole link shown in the Milo window. It changes each time Milo starts.";
     }
   } finally { busy = false; }
 }

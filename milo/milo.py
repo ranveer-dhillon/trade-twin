@@ -1,4 +1,4 @@
-"""Jarvis: shows what each Claude Code agent and subagent on this computer is doing.
+"""Milo: shows what each Claude Code agent and subagent on this computer is doing.
 
 Reads the activity files Claude Code writes under ~/.claude/projects and never changes them.
 Standard library only. Serves http://127.0.0.1:8790 on this computer only.
@@ -411,8 +411,8 @@ def _meta(path):
 
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; " \
       "form-action 'none'; frame-ancestors 'none'"
-STATIC = {"/": ("index.html", "text/html"), "/jarvis.js": ("jarvis.js", "text/javascript"),
-          "/jarvis.css": ("jarvis.css", "text/css")}
+STATIC = {"/": ("index.html", "text/html"), "/milo.js": ("milo.js", "text/javascript"),
+          "/milo.css": ("milo.css", "text/css")}
 
 
 def handler(reader, port, pass_key):
@@ -428,8 +428,8 @@ def handler(reader, port, pass_key):
                 name, kind = STATIC[url.path]
                 return self.reply(200, (HERE / name).read_bytes(), kind)
             # Other people signed in to this computer can reach the address, but not the key printed at start.
-            if not secrets.compare_digest(self.headers.get("X-Jarvis-Key", "").encode(), pass_key.encode()):
-                return self.json({"error": "Open the link shown in the Jarvis window."}, 401)
+            if not secrets.compare_digest(self.headers.get("X-Milo-Key", "").encode(), pass_key.encode()):
+                return self.json({"error": "Open the link shown in the Milo window."}, 401)
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             if url.path == "/api/state":
                 return self.json(reader.state(q.get("session")))
@@ -470,10 +470,10 @@ def snapshot(reader, session, out):
             "agents": {a["id"]: reader.agent(state["session"]["id"], a["id"]) for a in state["agents"]}}
     safe = json.dumps(data).replace("<", "\\u003c")
     page = (HERE / "index.html").read_text("utf-8")
-    page = page.replace('<link rel="stylesheet" href="/jarvis.css">', f"<style>{(HERE / 'jarvis.css').read_text('utf-8')}</style>")
-    page = page.replace('<script type="module" src="/jarvis.js"></script>',
+    page = page.replace('<link rel="stylesheet" href="/milo.css">', f"<style>{(HERE / 'milo.css').read_text('utf-8')}</style>")
+    page = page.replace('<script type="module" src="/milo.js"></script>',
                         f'<script type="application/json" id="snapshot">{safe}</script>'
-                        f"<script type=\"module\">{(HERE / 'jarvis.js').read_text('utf-8')}</script>")
+                        f"<script type=\"module\">{(HERE / 'milo.js').read_text('utf-8')}</script>")
     Path(out).write_text(page, "utf-8")
     print(f"Saved {out}. It holds your prompts, reports and file names: share it with care.")
 
@@ -496,7 +496,7 @@ def main():
     except OSError as e:
         sys.exit(f"Port {a.port} is not available ({e.strerror}). Try: --port {a.port + 1}")
     url = f"http://127.0.0.1:{a.port}/#{pass_key}"
-    print(f"Jarvis: {url}\nOpen that whole link. It changes at each start. Ctrl+C stops it.\nReading {a.folder}", flush=True)
+    print(f"Milo: {url}\nOpen that whole link. It changes at each start. Ctrl+C stops it.\nReading {a.folder}", flush=True)
     if not a.no_browser:
         threading.Timer(0.5, webbrowser.open, [url]).start()
     try:

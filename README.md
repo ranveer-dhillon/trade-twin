@@ -211,5 +211,5 @@ macOS and Linux:
 
 Tests use made-up prices and never touch the network.
 
-## Jarvis
-`jarvis/` holds a separate program that shows what your Claude Code agents are doing. See `jarvis/README.md`.
+## Milo
+`milo/` holds a separate program that shows what your Claude Code agents are doing. See `milo/README.md`.

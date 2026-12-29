@@ -31,8 +31,8 @@ Milestones 1 (data and charts) and 2 (watchlist, fundamentals, screener) and a h
   order 30 times (2022-11 to 2026-12, default settings, total return): S&P pullback 168% by rule, 7% typical, range -29% to
   81%, buy and hold 120%. None of the four default runs beats buy and hold on its typical result. The setups are unproven.
 
-## Agent monitor (`jarvis/`)
+## Agent monitor (`milo/`)
 Requested 2026-12-29, in the user's words: "Once this is done, create a "Jarvis" from iron man type interface program where
-I can see what each agent and sub agents are working on and any important details".
-- Built as a separate standard-library program that reads Claude Code's activity files. See `jarvis/README.md`.
+I can see what each agent and sub agents are working on and any important details". Renamed Milo at the user's request the same day.
+- Built as a separate standard-library program that reads Claude Code's activity files. See `milo/README.md`.
 - It shows sessions on the computer it runs on. Cloud sessions are not recorded there; `--snapshot` saves one as a page.

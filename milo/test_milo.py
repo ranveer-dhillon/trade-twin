@@ -9,7 +9,7 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
-import jarvis
+import milo
 
 T0 = 1_800_000_000
 
@@ -37,7 +37,7 @@ class Case(unittest.TestCase):
         self.main = self.root / "proj" / "s1.jsonl"
         self.subs = self.root / "proj" / "s1" / "subagents"
         self.subs.mkdir(parents=True)
-        self.reader = jarvis.Reader(self.root)
+        self.reader = milo.Reader(self.root)
 
     def lead(self, *lines, mode="a"):
         with self.main.open(mode) as f:
@@ -119,25 +119,25 @@ class Case(unittest.TestCase):
     def test_a_mention_of_git_is_not_a_git_step(self):
         for command in ("cat > t.py <<'E'\ngit commit -m x && git push\nE", "echo 'git push'", 'grep "git commit" x',
                         "git log --grep commit", "git status; echo push"):
-            self.assertEqual(jarvis.git_steps(command), [], command)
+            self.assertEqual(milo.git_steps(command), [], command)
         for command in ('git add . && git commit -qm "a\n\nb; git" && git push -q', "cat <<E\nx\nE\ngit commit; git push",
                         "cd x; git -C y commit -m z || git -c a=b push"):
-            self.assertEqual(jarvis.git_steps(command), ["commit", "push"], command)
+            self.assertEqual(milo.git_steps(command), ["commit", "push"], command)
 
     def test_keys_are_hidden(self):
         for secret in ("sk-ant-abcdefghijklmnop1234", "ghp_" + "a1" * 15, "AKIAABCDEFGHIJKLMNOP", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abc"):
-            self.assertNotIn(secret, jarvis.clean(f"use {secret} now"))
+            self.assertNotIn(secret, milo.clean(f"use {secret} now"))
         for text in ("API_KEY=hunter2222", 'password: "hunter2222"', "Authorization: Bearer hunter2222", "curl -H 'X-Token: hunter2222'"):
-            self.assertNotIn("hunter2222", jarvis.clean(text))
-        self.assertEqual(jarvis.clean("Count the tokens: fine"), "Count the tokens: fine")
+            self.assertNotIn("hunter2222", milo.clean(text))
+        self.assertEqual(milo.clean("Count the tokens: fine"), "Count the tokens: fine")
 
         for text in ("--password hunter2222", "curl -u me:hunter2222 x", "postgres://me:hunter2222@host/db", "pwd=hunter2222",
                      "DB_PASS=hunter2222", "Bearer hunter2222", "Cookie: a=hunter2222; b=hunter2222", "AccountKey=hunter2222",
                      'password = "correct horse hunter2222"', "glpat-hunter2222hunter2222", "npm_hunter2222hunter2222"):
-            self.assertNotIn("hunter2222", jarvis.clean(text), text)
+            self.assertNotIn("hunter2222", milo.clean(text), text)
         start = time.time()
         for long in ("a" * 60000, "a-" * 30000, "://" * 20000, "token " * 10000, "cookie" * 10000):
-            jarvis.clean(long, 12000)
+            milo.clean(long, 12000)
         self.assertLess(time.time() - start, 2)
 
     def test_odd_lines_do_not_break_the_page(self):
@@ -174,42 +174,42 @@ class Case(unittest.TestCase):
         self.lead(line("user", "Go", 0))
         self.assertIsNone(self.reader.state("typo")["session"])
         with self.assertRaises(SystemExit):
-            jarvis.snapshot(self.reader, "typo", self.root / "s.html")
+            milo.snapshot(self.reader, "typo", self.root / "s.html")
 
     def test_empty_folder(self):
-        self.assertIsNone(jarvis.Reader(self.root / "none").state()["session"])
+        self.assertIsNone(milo.Reader(self.root / "none").state()["session"])
 
     def test_server_refuses_other_sites_and_paths(self):
         self.lead(line("user", "Hi </script>", 0))
-        server = jarvis.Server(("127.0.0.1", 0), jarvis.BaseHTTPRequestHandler)
+        server = milo.Server(("127.0.0.1", 0), milo.BaseHTTPRequestHandler)
         port = server.server_port
-        server.RequestHandlerClass = jarvis.handler(self.reader, port, "k1")
+        server.RequestHandlerClass = milo.handler(self.reader, port, "k1")
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
 
         def get(path, method="GET", **headers):
             c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-            headers = {"X-Jarvis-Key": "k1"} | {k.replace("_", "-"): v for k, v in headers.items()}
+            headers = {"X-Milo-Key": "k1"} | {k.replace("_", "-"): v for k, v in headers.items()}
             c.request(method, path, headers=headers)
             r = c.getresponse()
             r.read()
             c.close()
             return r.status
-        self.assertEqual((get("/"), get("/api/state"), get("/jarvis.js")), (200, 200, 200))
-        self.assertEqual((get("/api/state", X_Jarvis_Key=""), get("/api/state", X_Jarvis_Key="é")), (401, 401))
+        self.assertEqual((get("/"), get("/api/state"), get("/milo.js")), (200, 200, 200))
+        self.assertEqual((get("/api/state", X_Milo_Key=""), get("/api/state", X_Milo_Key="é")), (401, 401))
         self.assertEqual(get("/api/state", Host="evil.example"), 403)
         self.assertEqual(get("/api/state", Sec_Fetch_Site="cross-site"), 403)
-        self.assertEqual((get("/jarvis.py"), get("/../jarvis.py"), get("/api/agent?session=s1&id=..%2F..%2Fx")), (404, 404, 404))
+        self.assertEqual((get("/milo.py"), get("/../milo.py"), get("/api/agent?session=s1&id=..%2F..%2Fx")), (404, 404, 404))
         self.assertEqual(get("/api/state", method="POST"), 501)
 
     def test_snapshot_cannot_break_out_of_its_script(self):
         self.lead(line("user", "Hi </script><img src=x>", 0))
         out = self.root / "s.html"
-        jarvis.snapshot(self.reader, None, out)
+        milo.snapshot(self.reader, None, out)
         page = out.read_text("utf-8")
         self.assertNotIn("<img src=x>", page)
-        self.assertNotIn('src="/jarvis.js"', page)
+        self.assertNotIn('src="/milo.js"', page)
 
 
 if __name__ == "__main__":

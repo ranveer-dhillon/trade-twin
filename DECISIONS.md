@@ -217,5 +217,7 @@ Newest milestone last. Terms were checked 2026-12-29.
 - On a phone, swiping the heading or the figures line changes ticker. Dragging the chart itself pans it.
 - Downloads start on the Data page only. The Scanner reports progress and links there.
 - Settings sends only the fields that changed, so an old tab cannot undo another tab's changes.
-- Jarvis, the agent monitor, lives in `jarvis/` in this repository but shares no code with Swingdesk. It reads Claude
+- Milo, the agent monitor, lives in `milo/` in this repository but shares no code with Swingdesk. It reads Claude
   Code's activity files, never writes, and shows an agent as "quiet" when the files cannot say what it is doing.
+- The monitor was renamed Milo and restyled in near-black, grey and purple at the user's request. Motion only decorates or
+  reflects real activity, can be turned off, and starts off when the computer asks for less motion.
