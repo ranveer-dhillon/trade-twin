@@ -5,6 +5,14 @@ and only analyses: it has no broker connection and cannot place trades.
 
 **Status: Milestones 1 and 2 of 6.** See the milestone table below.
 
+## Get it and keep it up to date
+
+```bash
+git clone https://github.com/ranveer-dhillon/trade-twin
+```
+
+Later, run `git pull` in that folder to update. Your data stays in `data/`, which git ignores.
+
 ## Start
 
 Needs Python 3.12 or newer and an internet connection. The first run installs dependencies into `.venv`.
