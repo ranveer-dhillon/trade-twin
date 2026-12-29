@@ -70,7 +70,8 @@ def compute(st, price, currency, price_date, fx, today, dividends_ttm=None, beta
     # Share count. Reported ordinary shares do not match the listed unit for ADRs and some dual-class
     # stocks. The diluted average is per listed unit (the basis for EPS), so it acts as the check.
     eps, shares, diluted, note = get("eps_ttm"), get("shares"), get("shares_diluted"), None
-    if diluted and (not shares or not 0.75 < shares / diluted < 1.33):
+    # The wide band leaves alone companies whose second share class is outside the average (CVNA, CRT-UN.TO).
+    if diluted and (not shares or not 0.6 < shares / diluted < 1.6):
         shares, note = diluted, "Uses the diluted average share count (ADR, dual-class or recent split)"
     elif shares and not diluted:
         note = "Share count could not be cross-checked"
@@ -103,7 +104,12 @@ def compute(st, price, currency, price_date, fx, today, dividends_ttm=None, beta
     cash = get("cash_and_investments") if get("cash_and_investments") is not None else get("cash")
     ebitda = ebit + dep if ebit is not None and dep is not None else None
     ev = cap + (debt or 0) + (get("minority") or 0) + (get("preferred") or 0) - cash if cap and cash is not None else None
-    out["ev_ebitda"] = priced(ev, ebitda, on("ebit_ttm", "debt", "cash_and_investments"), "Negative EBITDA") if ebitda is not None else na(missing)
+    if ebitda is None:
+        out["ev_ebitda"] = na(missing)
+    elif ev is not None and ev <= 0:  # would otherwise look "cheap" to a screener
+        out["ev_ebitda"] = na("Cash exceeds market value plus debt")
+    else:
+        out["ev_ebitda"] = priced(ev, ebitda, on("ebit_ttm", "debt", "cash_and_investments"), "Negative EBITDA")
 
     for key, field in (("gross_margin", "gross_profit_ttm"), ("operating_margin", "operating_income_ttm")):
         out[key] = ratio(get(field), revenue, on(field, "revenue_ttm"), 100, "No revenue")

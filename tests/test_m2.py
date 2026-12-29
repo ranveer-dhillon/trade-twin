@@ -57,6 +57,14 @@ def test_adr_share_count_is_corrected():
     assert "cross-checked" in calc(st(shares_diluted=None))["market_cap"]["note"]
 
 
+def test_second_share_class_keeps_reported_count():
+    assert calc(st(shares=150))["market_cap"]["value"] == 6000
+
+
+def test_negative_enterprise_value_is_not_cheap():
+    assert calc(st(cash=99999))["ev_ebitda"]["value"] is None
+
+
 def test_wrong_trailing_net_income():
     """Seen live on MFC.TO: trailing net income under half of what EPS and four quarters imply."""
     s = st(net_income_ttm=80)

@@ -89,3 +89,12 @@ Newest milestone last. Terms were checked 2026-12-29.
   five failures in a row.
 - Out-of-date prices never produce matches. A missing value never passes a filter.
 - Beta and free cash flow are not filters: beta is slow to calculate for every stock, and raw cash flow mixes currencies.
+- EV/EBITDA is N/A when enterprise value is negative, so cash-rich insurers do not pass a "cheap" filter.
+- The reported share count is replaced only when it is under 0.6 or over 1.6 times the diluted average.
+
+## Milestone 2 verification (2026-12-29)
+- Live: all 607 stocks in both lists downloaded with no failures or rate limit. S&P 500 took 10 minutes and TSX about 2.
+  A full screen takes 0.3 seconds. Outliers were traced to raw figures, which led to the share count and net income rules above.
+- yfinance and the direct endpoint returned the same prices and 12-month dividends for AAPL, SHOP.TO and RY.TO.
+- **Not verified live:** forward P/E, PEG, estimate revisions and short interest. Yahoo refused this machine a session
+  token, so only the N/A path was seen live. Their calculations are tested with made-up inputs.
