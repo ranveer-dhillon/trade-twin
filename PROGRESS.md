@@ -1,5 +1,7 @@
 # Progress
 
+Repository: https://github.com/ranveer-dhillon/trade-twin, branch `main`. Commit and push after each big change.
+
 For whoever picks this up next. Decisions are in `DECISIONS.md`, contracts in `docs/ARCHITECTURE.md`.
 
 ## Upgrade (started 2026-12-29)
