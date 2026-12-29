@@ -15,14 +15,18 @@ def _get(url, headers=None):
         raise ProviderError(f"{type(e).__name__}: {e}") from e
 
 
-def boc_usdcad():
-    """Bank of Canada daily average rate (published once per business day, ~16:30 ET)."""
-    data = _get("https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?recent=1")
+def boc_rates():
+    """Bank of Canada daily averages (once per business day, ~16:30 ET): {currency: {cad, date}}."""
+    data = _get("https://www.bankofcanada.ca/valet/observations/group/FX_RATES_DAILY/json?recent=1")
     try:
-        obs = data["observations"][-1]
-        return {"rate": float(obs["FXUSDCAD"]["v"]), "date": obs["d"]}
-    except (KeyError, IndexError, ValueError) as e:
+        # Discontinued currencies come back in the same list under old dates; keep each one's own date.
+        rates = {key[2:5]: {"cad": float(cell["v"]), "date": obs["d"]}
+                 for obs in data["observations"] for key, cell in obs.items()
+                 if key.startswith("FX") and key.endswith("CAD")}
+        rates["USD"]
+    except (KeyError, TypeError, ValueError) as e:
         raise ProviderError("Unexpected Bank of Canada response") from e
+    return rates
 
 
 def sec_tickers():

@@ -1,0 +1,105 @@
+symbol,name,sector,industry
+RY.TO,Royal Bank of Canada,Financials,Diversified Banks
+TD.TO,Toronto-Dominion Bank,Financials,Diversified Banks
+BMO.TO,Bank of Montreal,Financials,Diversified Banks
+BNS.TO,Bank of Nova Scotia,Financials,Diversified Banks
+CM.TO,Canadian Imperial Bank of Commerce,Financials,Diversified Banks
+NA.TO,National Bank of Canada,Financials,Diversified Banks
+MFC.TO,Manulife Financial,Financials,Life & Health Insurance
+SLF.TO,Sun Life Financial,Financials,Life & Health Insurance
+GWO.TO,Great-West Lifeco,Financials,Life & Health Insurance
+IAG.TO,iA Financial,Financials,Life & Health Insurance
+POW.TO,Power Corporation of Canada,Financials,Life & Health Insurance
+IFC.TO,Intact Financial,Financials,Property & Casualty Insurance
+FFH.TO,Fairfax Financial,Financials,Property & Casualty Insurance
+DFY.TO,Definity Financial,Financials,Property & Casualty Insurance
+BN.TO,Brookfield Corporation,Financials,Asset Management & Custody Banks
+BAM.TO,Brookfield Asset Management,Financials,Asset Management & Custody Banks
+ONEX.TO,Onex,Financials,Asset Management & Custody Banks
+X.TO,TMX Group,Financials,Financial Exchanges & Data
+EQB.TO,EQB,Financials,Commercial & Residential Mortgage Finance
+SHOP.TO,Shopify,Information Technology,Internet Services & Infrastructure
+CSU.TO,Constellation Software,Information Technology,Application Software
+OTEX.TO,Open Text,Information Technology,Application Software
+DSG.TO,Descartes Systems,Information Technology,Application Software
+KXS.TO,Kinaxis,Information Technology,Application Software
+GIB-A.TO,CGI,Information Technology,IT Consulting & Other Services
+CLS.TO,Celestica,Information Technology,Electronic Manufacturing Services
+BB.TO,BlackBerry,Information Technology,Systems Software
+ENB.TO,Enbridge,Energy,Oil & Gas Storage & Transportation
+TRP.TO,TC Energy,Energy,Oil & Gas Storage & Transportation
+PPL.TO,Pembina Pipeline,Energy,Oil & Gas Storage & Transportation
+KEY.TO,Keyera,Energy,Oil & Gas Storage & Transportation
+SOBO.TO,South Bow,Energy,Oil & Gas Storage & Transportation
+CNQ.TO,Canadian Natural Resources,Energy,Oil & Gas Exploration & Production
+TOU.TO,Tourmaline Oil,Energy,Oil & Gas Exploration & Production
+WCP.TO,Whitecap Resources,Energy,Oil & Gas Exploration & Production
+SU.TO,Suncor Energy,Energy,Integrated Oil & Gas
+CVE.TO,Cenovus Energy,Energy,Integrated Oil & Gas
+IMO.TO,Imperial Oil,Energy,Integrated Oil & Gas
+CCO.TO,Cameco,Energy,Coal & Consumable Fuels
+CNR.TO,Canadian National Railway,Industrials,Rail Transportation
+CP.TO,Canadian Pacific Kansas City,Industrials,Rail Transportation
+WCN.TO,Waste Connections,Industrials,Environmental & Facilities Services
+GFL.TO,GFL Environmental,Industrials,Environmental & Facilities Services
+WSP.TO,WSP Global,Industrials,Construction & Engineering
+STN.TO,Stantec,Industrials,Construction & Engineering
+ATRL.TO,AtkinsRealis,Industrials,Construction & Engineering
+BBD-B.TO,Bombardier,Industrials,Aerospace & Defense
+CAE.TO,CAE,Industrials,Aerospace & Defense
+TFII.TO,TFI International,Industrials,Cargo Ground Transportation
+TIH.TO,Toromont Industries,Industrials,Trading Companies & Distributors
+FTT.TO,Finning International,Industrials,Trading Companies & Distributors
+TRI.TO,Thomson Reuters,Industrials,Research & Consulting Services
+AC.TO,Air Canada,Industrials,Passenger Airlines
+AEM.TO,Agnico Eagle Mines,Materials,Gold
+ABX.TO,Barrick Mining,Materials,Gold
+K.TO,Kinross Gold,Materials,Gold
+FNV.TO,Franco-Nevada,Materials,Gold
+WPM.TO,Wheaton Precious Metals,Materials,Precious Metals & Minerals
+PAAS.TO,Pan American Silver,Materials,Silver
+AGI.TO,Alamos Gold,Materials,Gold
+IMG.TO,IAMGOLD,Materials,Gold
+LUG.TO,Lundin Gold,Materials,Gold
+TECK-B.TO,Teck Resources,Materials,Diversified Metals & Mining
+FM.TO,First Quantum Minerals,Materials,Copper
+LUN.TO,Lundin Mining,Materials,Copper
+IVN.TO,Ivanhoe Mines,Materials,Copper
+HBM.TO,Hudbay Minerals,Materials,Copper
+NTR.TO,Nutrien,Materials,Fertilizers & Agricultural Chemicals
+CCL-B.TO,CCL Industries,Materials,"Metal, Glass & Plastic Containers"
+ATD.TO,Alimentation Couche-Tard,Consumer Staples,Food Retail
+L.TO,Loblaw,Consumer Staples,Food Retail
+WN.TO,George Weston,Consumer Staples,Food Retail
+MRU.TO,Metro,Consumer Staples,Food Retail
+EMP-A.TO,Empire,Consumer Staples,Food Retail
+SAP.TO,Saputo,Consumer Staples,Packaged Foods & Meats
+PBH.TO,Premium Brands,Consumer Staples,Packaged Foods & Meats
+DOL.TO,Dollarama,Consumer Discretionary,Broadline Retail
+CTC-A.TO,Canadian Tire,Consumer Discretionary,Broadline Retail
+QSR.TO,Restaurant Brands International,Consumer Discretionary,Restaurants
+MG.TO,Magna International,Consumer Discretionary,Automotive Parts & Equipment
+GIL.TO,Gildan Activewear,Consumer Discretionary,"Apparel, Accessories & Luxury Goods"
+ATZ.TO,Aritzia,Consumer Discretionary,Apparel Retail
+BCE.TO,BCE,Communication Services,Integrated Telecommunication Services
+T.TO,TELUS,Communication Services,Integrated Telecommunication Services
+RCI-B.TO,Rogers Communications,Communication Services,Wireless Telecommunication Services
+QBR-B.TO,Quebecor,Communication Services,Wireless Telecommunication Services
+FTS.TO,Fortis,Utilities,Electric Utilities
+EMA.TO,Emera,Utilities,Electric Utilities
+H.TO,Hydro One,Utilities,Electric Utilities
+CU.TO,Canadian Utilities,Utilities,Multi-Utilities
+ALA.TO,AltaGas,Utilities,Gas Utilities
+AQN.TO,Algonquin Power & Utilities,Utilities,Multi-Utilities
+BEP-UN.TO,Brookfield Renewable Partners,Utilities,Renewable Electricity
+CPX.TO,Capital Power,Utilities,Independent Power Producers
+TA.TO,TransAlta,Utilities,Independent Power Producers
+CAR-UN.TO,Canadian Apartment Properties REIT,Real Estate,Multi-Family Residential REITs
+REI-UN.TO,RioCan REIT,Real Estate,Retail REITs
+CRT-UN.TO,CT REIT,Real Estate,Retail REITs
+GRT-UN.TO,Granite REIT,Real Estate,Industrial REITs
+CIGI.TO,Colliers International,Real Estate,Real Estate Services
+FSV.TO,FirstService,Real Estate,Real Estate Services
+CSH-UN.TO,Chartwell Retirement Residences,Health Care,Health Care Facilities
+SIA.TO,Sienna Senior Living,Health Care,Health Care Facilities
+BHC.TO,Bausch Health,Health Care,Pharmaceuticals

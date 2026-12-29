@@ -11,7 +11,7 @@
 <header>
   <strong>Swingdesk</strong>
   <nav aria-label="Pages">
-    <a href="#chart">Chart</a><a href="#settings">Settings</a><a href="#sources">Data sources</a>
+    <a href="#chart">Chart</a><a href="#watchlist">Watchlist</a><a href="#screener">Screener</a><a href="#settings">Settings</a><a href="#sources">Data sources</a>
   </nav>
   <span id="fx" class="muted"></span>
 </header>
@@ -29,6 +29,7 @@
     <div class="title-row">
       <h1 id="chart-title"></h1><span id="last-price" class="price"></span>
       <span id="badge" class="badge"></span>
+      <button id="watch" type="button"></button>
       <a id="tv" target="_blank" rel="noopener noreferrer">Open in TradingView ↗</a>
     </div>
     <p id="provenance" class="muted"></p>
@@ -53,7 +54,57 @@
         <details><summary>Last 30 sessions as a table</summary><div id="table" class="scroll"></div></details>
       </section>
     </div>
+    <section aria-labelledby="fund-h">
+      <h2 id="fund-h">Fundamentals</h2>
+      <p id="fund-msg" role="status"></p>
+      <div id="fund-body"></div>
+      <button id="peers-btn" type="button" hidden>Compare with peers</button>
+      <div id="peers"></div>
+    </section>
   </div>
+</section>
+<section id="page-watchlist" hidden>
+  <h1>Watchlist</h1>
+  <form id="watch-form" class="row">
+    <label class="sr" for="watch-symbol">Ticker</label>
+    <input id="watch-symbol" placeholder="Add a ticker, e.g. SHOP.TO" autocomplete="off" spellcheck="false" required>
+    <button>Add</button>
+  </form>
+  <p id="watch-msg" role="status"></p>
+  <div id="watch-table" class="scroll"></div>
+</section>
+<section id="page-screener" hidden>
+  <h1>Screener</h1>
+  <fieldset class="wide"><legend>1. Data</legend>
+    <div class="row"><span id="scan-lists" class="checks"></span>
+      <button id="scan-btn" type="button">Download latest data</button><button id="scan-stop" type="button" hidden>Stop</button></div>
+    <progress id="scan-bar" hidden></progress>
+    <p id="scan-msg" role="status" class="small"></p>
+    <p class="muted small">The screener only reads data already downloaded. The first full download takes roughly 15 minutes for both lists; later ones fetch only what is out of date.</p>
+  </fieldset>
+  <form id="screen-form">
+    <fieldset class="wide"><legend>2. Filters</legend>
+      <div class="row">
+        <span class="checks"><label class="check"><input type="checkbox" name="setups" value="pullback"> Pullback setup</label>
+        <label class="check"><input type="checkbox" name="setups" value="breakout"> Breakout setup</label>
+        <label class="check"><input type="checkbox" name="uptrend"> In an uptrend</label></span>
+        <label>Sector <select name="sector"><option value="">All sectors</option></select></label>
+      </div>
+      <div id="ranges-technical" class="ranges"></div>
+      <details><summary>Fundamental filters</summary><div id="ranges-fundamental" class="ranges"></div></details>
+      <div class="row"><button>Run screen</button><button type="reset" class="plain">Clear filters</button></div>
+    </fieldset>
+  </form>
+  <p id="screen-msg" role="status"></p>
+  <div id="screen-table" class="scroll"></div>
+  <details><summary>How setups are defined</summary>
+    <ul class="small">
+      <li><b>Uptrend:</b> close above the 200-day average, 50-day above 200-day, and the 50-day higher than 20 sessions ago.</li>
+      <li><b>Pullback:</b> in an uptrend, at least 1.5 ATR below the 20-day high, no more than 0.5 ATR above the 20-day average, still at or above the 50-day average, RSI 35 to 60.</li>
+      <li><b>Breakout:</b> close above the highest high of the previous 50 sessions and the 50-day average, in the upper half of the day's range, on volume at least your multiple (Settings) of the previous 20-day average.</li>
+      <li>Only completed sessions count. These rules find candidates; they are not backtested yet (Milestone 5) and are not recommendations.</li>
+    </ul>
+  </details>
 </section>
 <section id="page-settings" hidden>
   <h1>Settings</h1>
@@ -70,7 +121,7 @@
       <label class="check"><input type="checkbox" name="setups" value="pullback"> Pullbacks in uptrends</label>
       <label class="check"><input type="checkbox" name="setups" value="breakout"> Breakouts on high volume</label>
       <label>Breakout volume, × 20-day average <input name="breakout_volume_multiple" type="number" min="1" max="10" step="any" required></label>
-      <p class="muted small">Used by the screener in Milestone 2.</p>
+      <p class="muted small">Your default screener lists, and which setups the watchlist and screener flag.</p>
     </fieldset>
     <fieldset><legend>Price data</legend>
       <label>Primary provider <select name="price_provider"><option value="yfinance">yfinance</option><option value="yahoo_chart">Yahoo chart endpoint</option></select></label>

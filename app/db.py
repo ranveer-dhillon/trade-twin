@@ -8,7 +8,11 @@ CREATE TABLE IF NOT EXISTS bars (
   adj_close REAL, volume INTEGER, PRIMARY KEY (symbol, date)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS series_meta (
   symbol TEXT PRIMARY KEY, provider TEXT NOT NULL, fetched_at TEXT NOT NULL,
-  name TEXT, currency TEXT, exchange TEXT, kind TEXT);
+  name TEXT, currency TEXT, exchange TEXT, kind TEXT, dividends_ttm REAL);
+CREATE TABLE IF NOT EXISTS snapshots (
+  symbol TEXT PRIMARY KEY, version TEXT NOT NULL, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS watchlist (
+  symbol TEXT PRIMARY KEY, added_at TEXT NOT NULL, note TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS kv_cache (
   key TEXT PRIMARY KEY, value TEXT NOT NULL, source TEXT NOT NULL, fetched_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -30,6 +34,9 @@ class DB:
         with self.connect() as con:
             con.execute("PRAGMA journal_mode=WAL")
             con.executescript(SCHEMA)
+            # Databases made by Milestone 1 lack this column.
+            if "dividends_ttm" not in [r["name"] for r in con.execute("PRAGMA table_info(series_meta)")]:
+                con.execute("ALTER TABLE series_meta ADD COLUMN dividends_ttm REAL")
 
     @contextmanager
     def connect(self):

@@ -1,7 +1,7 @@
 import yfinance as yf
 from yfinance.exceptions import YFRateLimitError, YFTickerMissingError
 
-from .base import DailySeries, NotFound, ProviderError, RateLimited, clean
+from .base import DailySeries, NotFound, ProviderError, RateLimited, clean, sum_ttm
 
 
 class YFinanceProvider:
@@ -16,7 +16,7 @@ class YFinanceProvider:
         try:
             ticker = yf.Ticker(symbol)
             raw = ticker.history(period=f"{years}y", interval="1d", auto_adjust=False,
-                                 actions=False, timeout=15)
+                                 actions=True, timeout=15)
             meta = ticker.get_history_metadata() or {}
         except YFRateLimitError as e:
             raise RateLimited("Yahoo rate limit") from e
@@ -29,6 +29,9 @@ class YFinanceProvider:
         df = raw.rename(columns={"Open": "open", "High": "high", "Low": "low", "Close": "close",
                                  "Adj Close": "adj_close", "Volume": "volume"})
         df.index = df.index.strftime("%Y-%m-%d")
+        paid = df["Dividends"][df["Dividends"] > 0] if "Dividends" in df else None
         df = df[["open", "high", "low", "close", "adj_close", "volume"]]
-        return DailySeries(clean(df, symbol), self.name, meta.get("longName") or meta.get("shortName"),
-                           meta.get("currency"), meta.get("exchangeName"), meta.get("instrumentType"))
+        df = clean(df, symbol)
+        return DailySeries(df, self.name, meta.get("longName") or meta.get("shortName"),
+                           meta.get("currency"), meta.get("exchangeName"), meta.get("instrumentType"),
+                           None if paid is None else sum_ttm(paid.items(), df.index[-1]))

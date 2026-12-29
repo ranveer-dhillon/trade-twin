@@ -1,34 +1,6 @@
-// All values come from the API; this file formats and draws them, and computes none.
-// Remote text goes in through textContent only, never as HTML.
+import { $, api, compact, css, el, fmt, num, priceDigits, say, send, table, tickerLink, when } from "./util.js";
+import { loadScreener, loadWatchlist, isWatched, toggleWatch } from "./lists.js";
 const LC = window.LightweightCharts;
-const $ = (id) => document.getElementById(id);
-const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text ?? "" }, props);
-const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const num = (v, d = 2) => v == null ? "N/A" : v.toLocaleString("en-CA", { minimumFractionDigits: d, maximumFractionDigits: d });
-const compact = (v) => v == null ? "N/A" : v.toLocaleString("en-CA", { notation: "compact", maximumFractionDigits: 1 });
-const priceDigits = (v) => v != null && v < 1 ? 4 : 2;
-const when = (s) => s ? new Date(s).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" }) : "never";
-
-async function api(path, options) {
-  const r = await fetch("/api" + path, options);
-  if (r.status === 204) return null;
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    const d = body.detail;
-    throw new Error(Array.isArray(d) ? d.map((x) => `${x.loc.at(-1)}: ${x.msg}`).join("; ") : d || `Request failed (${r.status})`);
-  }
-  return body;
-}
-const send = (method, data) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-function say(id, text, error = false) { $(id).textContent = text; $(id).classList.toggle("error", error); }
-function table(headers, rows, numeric = false) {
-  const t = el("table"); if (numeric) t.className = "num";
-  const head = t.createTHead().insertRow();
-  headers.forEach((h) => head.append(el("th", h, { scope: "col" })));
-  const body = t.createTBody();
-  rows.forEach((cells) => { const tr = body.insertRow(); cells.forEach((c) => { const td = tr.insertCell(); c instanceof Node ? td.append(c) : td.textContent = c; }); });
-  return t;
-}
 
 // ---- chart ----
 const RANGES = { "3M": 63, "6M": 126, "1Y": 252, "2Y": 504, "All": Infinity };
@@ -137,6 +109,7 @@ async function load(symbol) {
   const m = data.meta, last = data.bars.at(-1);
   $("ticker").value = m.symbol;
   localStorage.setItem("symbol", m.symbol);
+  history.replaceState(null, "", "#chart/" + encodeURIComponent(m.symbol));
   say("chart-msg", m.warning ?? "", !!m.warning);
   $("chart-body").hidden = false;
   $("chart-title").textContent = m.name ? `${m.symbol} · ${m.name}` : m.symbol;
@@ -145,10 +118,69 @@ async function load(symbol) {
   $("badge").dataset.status = m.status;
   $("tv").hidden = !m.tradingview_url; if (m.tradingview_url) $("tv").href = m.tradingview_url;
   $("provenance").textContent = `Source: Yahoo Finance via ${m.provider} (unofficial) · last bar ${m.last_bar} · fetched ${when(m.fetched_at)}`;
-  drawChart(); drawExecutions();
+  drawChart(); drawExecutions(); drawWatch(); loadFundamentals(m.symbol, id);
   $("table").replaceChildren(table(["Date", "Open", "High", "Low", "Close", "SMA 20", "SMA 50", "SMA 200", "Volume", "RSI", "ATR"],
     data.bars.slice(-30).reverse().map((b) => { const d = priceDigits(b.close); return [b.time, num(b.open, d), num(b.high, d), num(b.low, d), num(b.close, d), num(b.sma20, d), num(b.sma50, d), num(b.sma200, d), compact(b.volume), num(b.rsi14, 1), num(b.atr14, d)]; }), true));
 }
+
+// ---- watch button, fundamentals, peers ----
+async function drawWatch() {
+  const symbol = current.meta.symbol, on = await isWatched(symbol).catch(() => false);
+  if (current?.meta.symbol !== symbol) return;
+  $("watch").textContent = on ? "★ On watchlist" : "☆ Add to watchlist";
+  $("watch").setAttribute("aria-pressed", on);
+}
+$("watch").onclick = async () => {
+  try { await toggleWatch(current.meta.symbol); await drawWatch(); } catch (e) { say("chart-msg", e.message, true); }
+};
+
+async function loadFundamentals(symbol, id) {
+  $("fund-body").replaceChildren(); $("peers").replaceChildren(); $("peers-btn").hidden = true;
+  say("fund-msg", "Loading fundamentals…");
+  let f;
+  try { f = await api("/fundamentals/" + encodeURIComponent(symbol)); }
+  catch (e) { if (id === loadId) say("fund-msg", e.message, true); return; }
+  if (id !== loadId) return;
+  const st = f.statements, est = f.estimates;
+  say("fund-msg", [st.warning, est.warning].filter(Boolean).join(" "), true);
+  const groups = Map.groupBy(f.metrics, (m) => m.group), out = [];
+  const about = [f.sector, f.industry].filter(Boolean).join(" · ") || "Sector unknown";
+  out.push(el("p", `${about}. ${st.period ? `Statements to ${st.period}, fetched ${when(st.fetched_at)}${st.stale ? " (⚠ stale)" : ""}. Source: Yahoo Finance (unofficial); ratios calculated here.` : "No financial statements for this ticker."}`, { className: "muted small" }));
+  if (!est.available && st.period) out.push(el("p", `Forward P/E, PEG, estimate revisions and short interest are unavailable: ${est.error}.`, { className: "muted small" }));
+  const grid = el("div", "", { className: "metrics" });
+  for (const [name, items] of groups) {
+    const box = el("section"); box.append(el("h3", name));
+    const dl = el("dl");
+    for (const m of items) {
+      const dd = el("dd", m.key === "market_cap" && m.value != null ? `${fmt(m.value, m.unit)} ${f.currency}` : fmt(m.value, m.unit));
+      const detail = m.reason ?? [m.note, m.as_of && `as of ${m.as_of}`].filter(Boolean).join(" · ");
+      if (detail) dd.append(el("small", detail));
+      dl.append(el("dt", m.label), dd);
+    }
+    box.append(dl); grid.append(box);
+  }
+  out.push(grid);
+  const r = f.revisions_30d;
+  if (r?.up != null && r?.down != null) out.push(el("p", `Analyst changes to this year's EPS estimate in the last 30 days: ${r.up} up, ${r.down} down.`, { className: "small" }));
+  $("fund-body").replaceChildren(...out);
+  $("peers-btn").hidden = !st.period;
+}
+const PEER_COLS = [["market_cap", "Market cap", "money"], ["pe", "P/E", "x"], ["ps", "P/S", "x"], ["ev_ebitda", "EV/EBITDA", "x"], ["net_margin", "Net margin", "%"], ["roe", "ROE", "%"], ["roic", "ROIC", "%"], ["revenue_growth", "Rev. growth", "%"], ["debt_equity", "Debt/eq.", "x"], ["change_20d", "20-day chg", "%"]];
+$("peers-btn").onclick = async () => {
+  const symbol = current.meta.symbol, id = loadId;
+  $("peers-btn").disabled = true;
+  $("peers").replaceChildren(el("p", "Loading peers. This can take about 10 seconds the first time…", { className: "muted", role: "status" }));
+  try {
+    const p = await api("/peers/" + encodeURIComponent(symbol));
+    if (id !== loadId) return;
+    if (p.reason) return $("peers").replaceChildren(el("p", p.reason, { className: "muted" }));
+    const t = table(["Ticker", ...PEER_COLS.map((c) => c[1])], p.rows.map((r) => [tickerLink(r.symbol), ...PEER_COLS.map(([k, , u]) => k === "market_cap" && r[k] != null ? `${fmt(r[k], u)} ${r.currency}` : fmt(r[k], u))]), true);
+    t.tBodies[0].rows[0]?.classList.add("me");
+    const wrap = el("div", "", { className: "scroll" }); wrap.append(t);
+    $("peers").replaceChildren(el("p", `Same list, same group: ${p.basis}. Closest by market cap where known.${p.failed.length ? ` Could not load: ${p.failed.join(", ")}.` : ""}`, { className: "muted small" }), wrap);
+  } catch (e) { if (id === loadId) $("peers").replaceChildren(el("p", e.message, { className: "error" })); }
+  finally { $("peers-btn").disabled = false; }
+};
 
 Object.keys(RANGES).forEach((r) => { const b = el("button", r, { type: "button" }); b.onclick = () => { range = r; if (current) applyRange(); }; b.setAttribute("aria-pressed", r === range); $("ranges").append(b); });
 $("ticker-form").onsubmit = (e) => { e.preventDefault(); load($("ticker").value); };
@@ -213,12 +245,17 @@ async function loadFx() {
 }
 
 // ---- navigation ----
+const PAGES = { chart: null, watchlist: loadWatchlist, screener: loadScreener, settings: loadSettings, sources: loadSources };
 function route() {
-  const page = ["chart", "settings", "sources"].find((p) => location.hash === "#" + p) ?? "chart";
+  const [name, arg] = location.hash.slice(1).split("/");
+  const page = name in PAGES ? name : "chart";
   document.querySelectorAll("main > section").forEach((s) => s.hidden = s.id !== "page-" + page);
   document.querySelectorAll("nav a").forEach((a) => a.hash === "#" + page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  if (page === "settings") loadSettings();
-  if (page === "sources") loadSources();
+  PAGES[page]?.();
+  if (page !== "chart") return;
+  const symbol = arg ? decodeURIComponent(arg) : current ? null : localStorage.getItem("symbol") || "SPY";
+  if (symbol && symbol !== current?.meta.symbol) load(symbol);
+  else if (current) drawWatch();
 }
 addEventListener("hashchange", route);
-route(); loadFx(); load(localStorage.getItem("symbol") || "SPY");
+route(); loadFx();

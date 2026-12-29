@@ -9,32 +9,60 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import config, indicators, settings as settings_mod
-from .data import DataService
+from . import config, indicators, research as research_mod, settings as settings_mod
+from .data import FX_MAX_AGE_DAYS, DataService
 from .db import DB
 from .providers import reference
 from .providers.base import NotFound, ProviderError
 from .providers.yahoo_chart import YahooChartProvider
+from .providers.yahoo_fundamentals import YahooStatements, estimates as yahoo_estimates
 from .providers.yfinance_provider import YFinanceProvider
 from .symbols import normalize, tradingview_url
 
 STATIC = Path(__file__).parent / "static"
-FX_MAX_AGE_DAYS = 5  # covers a long weekend
 
 # Shown in the app so nothing missing looks like a bug, and nothing is faked.
 SOURCES = [
     ("yfinance", "Daily prices (primary)", "Unofficial Yahoo client. Free, no key, no published limit, can break without notice."),
     ("yahoo_chart", "Daily prices (fallback)", "Direct Yahoo endpoint. Helps if the library breaks, not if Yahoo blocks you."),
-    ("bank_of_canada", "USD/CAD daily rate", "Official Valet API. Free, no key."),
+    ("yahoo_fundamentals", "Financial statements", "Unofficial Yahoo endpoint, no login. Ratios are calculated by this app. Refreshed weekly."),
+    ("yahoo_estimates", "Forward P/E, PEG, estimate revisions, short interest", "Unofficial, and needs a Yahoo session token that is often refused. Shown as N/A when it is."),
+    ("bank_of_canada", "Exchange rates", "Official Valet API. Free, no key."),
     ("sec_edgar", "US ticker search", "Official. Free, max 10 requests/s. Needs SEC_USER_AGENT in .env. No TSX-only companies."),
 ]
 PLANNED = [
-    ("Watchlist, fundamentals, screener", "Milestone 2"),
     ("Alerts, risk, trade journal", "Milestone 3"),
     ("News, calendar, market overview (FRED, RSS, GDELT)", "Milestone 4"),
     ("Backtester", "Milestone 5"),
     ("AI summaries (Ollama) and morning brief", "Milestone 6"),
 ]
+
+
+class WatchItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    symbol: str
+    note: str = Field("", max_length=200)
+
+
+ListName = Literal["sp500", "tsx", "watchlist"]
+
+
+class ScanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    lists: list[ListName] = Field(min_length=1)
+
+
+class Range(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    min: float | None = None
+    max: float | None = None
+
+
+class Screen(ScanRequest):
+    sectors: list[str] = []
+    setups: list[Literal["pullback", "breakout"]] = []
+    uptrend: bool = False
+    ranges: dict[Literal[tuple(f[0] for f in research_mod.FIELDS)], Range] = {}
 
 
 class Execution(BaseModel):
@@ -54,13 +82,15 @@ def symbol_or_422(raw):
         raise HTTPException(422, str(e))
 
 
-def create_app(data_dir=config.DATA_DIR, providers=None, now=None):
+def create_app(data_dir=config.DATA_DIR, providers=None, now=None, statements=None, estimates=None):
     db = DB(data_dir / "swingdesk.db")
     if providers is None:
         providers = {p.name: p for p in (YFinanceProvider(data_dir / "yfinance"), YahooChartProvider())}
-    data = DataService(db, providers, lambda: settings_mod.load(db), **({"now": now} if now else {}))
+    data = DataService(db, providers, lambda: settings_mod.load(db), **({"now": now} if now else {}),
+                       statements=statements or YahooStatements(), estimates=estimates or yahoo_estimates)
+    research = research_mod.Research(db, data)
     app = FastAPI(title="Swingdesk", docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.data = data
+    app.state.data, app.state.research = data, research
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -95,15 +125,17 @@ def create_app(data_dir=config.DATA_DIR, providers=None, now=None):
         settings_mod.save(db, new)
         return new
 
+    # One place turns data-source failures into HTTP errors.
+    @app.exception_handler(ProviderError)
+    def provider_error(_, e: ProviderError):
+        if isinstance(e, NotFound):
+            return JSONResponse({"detail": str(e)}, 404)
+        return JSONResponse({"detail": f"Data unavailable: {e}"}, 503)
+
     @app.get("/api/chart/{raw}")
     def chart(raw: str):
         symbol = symbol_or_422(raw)
-        try:
-            bars, meta = data.daily(symbol)
-        except NotFound as e:
-            raise HTTPException(404, str(e))
-        except ProviderError as e:
-            raise HTTPException(503, f"Prices unavailable: {e}")
+        bars, meta = data.daily(symbol)
         full = indicators.add_all(bars).round(4)
         full = full.astype(object).where(full.notna(), None)
         return {"meta": {**meta, "tradingview_url": tradingview_url(symbol, meta["exchange"])},
@@ -127,11 +159,71 @@ def create_app(data_dir=config.DATA_DIR, providers=None, now=None):
     @app.get("/api/fx/usdcad")
     def fx():
         try:
-            doc = data.reference("usdcad", "bank_of_canada", reference.boc_usdcad, timedelta(hours=1))
+            doc = data.fx()[1]
         except ProviderError as e:
             raise HTTPException(503, f"USD/CAD unavailable: {e}")
-        age = (data.now().date() - date.fromisoformat(doc["value"]["date"])).days
-        return {**doc, "stale": doc["stale"] or age > FX_MAX_AGE_DAYS}
+        usd = doc["value"]["USD"]
+        age = (data.now().date() - date.fromisoformat(usd["date"])).days
+        return {**doc, "value": {"rate": usd["cad"], "date": usd["date"]}, "stale": doc["stale"] or age > FX_MAX_AGE_DAYS}
+
+    @app.get("/api/fundamentals/{raw}")
+    def fundamentals(raw: str):
+        return research.fundamentals(symbol_or_422(raw))
+
+    @app.get("/api/peers/{raw}")
+    def peers(raw: str):
+        return research.peers(symbol_or_422(raw))
+
+    @app.get("/api/row/{raw}")
+    def row(raw: str):
+        return research.row(symbol_or_422(raw))
+
+    @app.get("/api/watchlist")
+    def watchlist():
+        with db.connect() as con:
+            return [dict(r) for r in con.execute("SELECT * FROM watchlist ORDER BY symbol")]
+
+    @app.post("/api/watchlist", status_code=201)
+    def watch(item: WatchItem):
+        symbol = symbol_or_422(item.symbol)
+        data.daily(symbol)  # rejects tickers that do not exist
+        with db.connect() as con:
+            con.execute("INSERT INTO watchlist VALUES (?,?,?) ON CONFLICT(symbol) DO UPDATE SET note=excluded.note",
+                        (symbol, data.now().isoformat(timespec="seconds"), item.note))
+        return {"symbol": symbol}
+
+    @app.delete("/api/watchlist/{raw}", status_code=204)
+    def unwatch(raw: str):
+        with db.connect() as con:
+            if not con.execute("DELETE FROM watchlist WHERE symbol=?", (symbol_or_422(raw),)).rowcount:
+                raise HTTPException(404, "Not on the watchlist")
+
+    @app.get("/api/screener")
+    def screener_options():
+        return {"fields": [{"key": k, "label": l, "unit": u, "group": g} for k, l, u, g in research_mod.FIELDS],
+                "sectors": sorted({u["sector"] for u in research_mod.UNIVERSE.values()}),
+                "lists": [{"key": k, "market": m, "label": l,
+                           "count": sum(u["list"] == k for u in research_mod.UNIVERSE.values())}
+                          for k, (m, l) in research_mod.LISTS.items()]}
+
+    @app.post("/api/screener")
+    def run_screener(q: Screen):
+        return research.screen(q)
+
+    @app.get("/api/scan")
+    def scan_state():
+        return research.scan.state
+
+    @app.post("/api/scan", status_code=202)
+    def scan_start(q: ScanRequest):
+        if not research.scan.start(q.lists):
+            raise HTTPException(409, "A download is already running")
+        return research.scan.state
+
+    @app.delete("/api/scan", status_code=202)
+    def scan_stop():
+        research.scan.stop.set()
+        return research.scan.state
 
     @app.get("/api/sources")
     def sources():

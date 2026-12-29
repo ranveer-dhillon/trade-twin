@@ -27,12 +27,20 @@ class DailySeries:
     currency: str | None = None
     exchange: str | None = None
     kind: str | None = None
+    # Dividends per share over the last 12 months, in the listing's currency. None = unknown.
+    dividends_ttm: float | None = None
 
 
 class PriceProvider(Protocol):
     name: str
 
     def daily(self, symbol: str, years: int) -> DailySeries: ...
+
+
+def sum_ttm(dividends, last_bar):
+    """dividends: iterable of ('YYYY-MM-DD', amount)."""
+    start = (pd.Timestamp(last_bar) - pd.Timedelta(days=365)).strftime("%Y-%m-%d")
+    return float(sum(a for d, a in dividends if d > start))
 
 
 def clean(df: pd.DataFrame, symbol: str) -> pd.DataFrame:

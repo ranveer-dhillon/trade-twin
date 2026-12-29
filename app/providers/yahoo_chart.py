@@ -3,7 +3,7 @@ Same upstream company, so it does not help if Yahoo itself is down or rate limit
 import httpx
 import pandas as pd
 
-from .base import DailySeries, NotFound, ProviderError, RateLimited, clean
+from .base import DailySeries, NotFound, ProviderError, RateLimited, clean, sum_ttm
 
 URL = "https://query1.finance.yahoo.com/v8/finance/chart/"
 
@@ -17,7 +17,7 @@ class YahooChartProvider:
     def daily(self, symbol, years):
         now = pd.Timestamp.now("UTC")
         params = {"period1": int((now - pd.DateOffset(years=years)).timestamp()),
-                  "period2": int(now.timestamp()) + 86400, "interval": "1d"}
+                  "period2": int(now.timestamp()) + 86400, "interval": "1d", "events": "div"}
         try:
             r = self.client.get(URL + symbol.replace("^", "%5E"), params=params)
             if r.status_code == 429:
@@ -41,5 +41,9 @@ class YahooChartProvider:
         df = pd.DataFrame({k: quote[k] for k in ("open", "high", "low", "close")}
                           | {"adj_close": adj, "volume": quote["volume"]},
                           index=idx.strftime("%Y-%m-%d"), dtype=float)
-        return DailySeries(clean(df, symbol), self.name, meta.get("longName") or meta.get("shortName"),
-                           meta.get("currency"), meta.get("exchangeName"), meta.get("instrumentType"))
+        df = clean(df, symbol)
+        paid = [(pd.Timestamp(d["date"], unit="s", tz="UTC").tz_convert(meta["exchangeTimezoneName"]).strftime("%Y-%m-%d"),
+                 d["amount"]) for d in res.get("events", {}).get("dividends", {}).values()]
+        return DailySeries(df, self.name, meta.get("longName") or meta.get("shortName"),
+                           meta.get("currency"), meta.get("exchangeName"), meta.get("instrumentType"),
+                           sum_ttm(paid, df.index[-1]))

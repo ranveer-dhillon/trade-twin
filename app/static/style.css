@@ -52,3 +52,24 @@ fieldset label:not(.check) { display: flex; justify-content: space-between; alig
 fieldset input[type=number] { width: 140px; } fieldset p { margin: 0; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 [hidden] { display: none !important; }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 4px 32px; }
+.metrics h3 { font-size: 14px; margin: 12px 0 2px; }
+.metrics dl { display: grid; grid-template-columns: 1fr auto; margin: 0; font-size: 14px; }
+.metrics dt, .metrics dd { padding: 4px 0; border-top: 1px solid var(--line); margin: 0; }
+.metrics dd { text-align: right; font-variant-numeric: tabular-nums; max-width: 190px; }
+small { display: block; color: var(--muted); font-size: 12px; font-weight: normal; }
+#peers-btn { margin: 14px 0 6px; }
+tr.me { font-weight: 600; }
+fieldset.wide { margin: 12px 0; min-width: 0; } #screen-table, #watch-table { max-height: 70vh; margin-bottom: 16px; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 16px; align-self: center; }
+.row .check { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: var(--text); }
+fieldset .row > label { display: grid; justify-content: start; gap: 2px; }
+.ranges { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 8px 28px; margin: 8px 0; }
+.range { display: grid; grid-template-columns: 1fr 84px 84px; gap: 6px; align-items: center; font-size: 14px; }
+.range input[type=number] { width: 100%; padding: 4px 8px; }
+fieldset details { margin: 0; } summary { cursor: pointer; }
+.row > button.plain, #scan-stop { background: var(--surface); color: var(--text); border-color: var(--line); }
+button:disabled { opacity: .5; cursor: default; }
+progress { width: 100%; accent-color: var(--accent); }
+.sort { background: none; border: 0; padding: 0; font-weight: 600; text-align: inherit; }
+#screen-table thead th, #watch-table thead th { position: sticky; top: 0; background: var(--bg); z-index: 1; }
