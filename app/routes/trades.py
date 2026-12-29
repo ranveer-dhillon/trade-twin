@@ -80,28 +80,7 @@ def router(ctx):
 
     # -- splits ----------------------------------------------------------------
     def split_issues(con, symbols=None):
-        symbols = symbols or _symbols(con)
-        known, done = splits.cached(con, symbols), splits.handled(con)
-        today = ctx.now().date().isoformat()
-        out = []
-        for symbol in symbols:
-            rows = [dict(r) for r in con.execute("SELECT * FROM executions WHERE symbol=?", (symbol,))]
-            if not rows:
-                continue
-            cached = ctx.data.cached(symbol)
-            bars, meta = cached if cached else (None, None)
-
-            def day_range(day, bars=bars):
-                if bars is None:
-                    return None
-                upto = bars.loc[:day]
-                if not len(upto) or (date.fromisoformat(day) - date.fromisoformat(upto.index[-1])).days > 4:
-                    return None
-                return float(upto.low.iloc[-1]), float(upto.high.iloc[-1])
-
-            out += splits.review(rows, known.get(symbol, []), day_range,
-                                 meta["fetched_at"][:10] if meta else None, today, done)
-        return out
+        return plans_mod.split_issues(con, ctx.data, ctx.now().date().isoformat(), symbols or _symbols(con))
 
     def check_splits(symbols):
         errors = []
@@ -220,7 +199,8 @@ def router(ctx):
                 message = str(error)
                 known = splits.cached(con, [symbol]).get(symbol, [])
                 if e.side == "exit" and any(s["date"] <= new["date"] for s in known) and old:
-                    message += " If the shares split since you bought, adjust the older entries first (Plans, Portfolio)."
+                    message += (" If the shares split since you bought, adjust the older entries first"
+                                " (Plans, Open positions and heat).")
                 raise HTTPException(422, message)
             if e.plan_id is not None:
                 plan = con.execute("SELECT symbol FROM trade_plans WHERE id=?", (e.plan_id,)).fetchone()

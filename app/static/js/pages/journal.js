@@ -2,6 +2,7 @@
 import { send } from "../core/api.js";
 import { el, link, loadStyle, say } from "../core/dom.js";
 import { num, price, priceDigits, when } from "../core/format.js";
+import { setupName } from "../panels/trades.js";
 import { button, change, chip, dataTable, emptyState, errorState, field, input, lineChart, loading, notice, pageHeader, section, segmented, select, statStrip } from "../core/ui.js";
 
 export const title = "Journal";
@@ -53,7 +54,7 @@ export async function mount(root, { arg, query }, ctx) {
         { key: "symbol", label: "Ticker", value: (t) => t.symbol, cell: (t) => [el("b", t.symbol), el("small", `${t.opened} to ${t.closed ?? "open"}`)] },
         { key: "pnl", label: "P/L (CAD)", numeric: true, priority: 1, value: (t) => t.realized_pnl_cad, cell: (t) => change(t.realized_pnl_cad, { suffix: "", missing: t.realized_pnl == null ? "Open" : "N/A" }) },
         { key: "r", label: "R", numeric: true, value: (t) => t.r_multiple, cell: (t) => r(t.r_multiple) },
-        { key: "setup", label: "Setup", value: (t) => t.setup || null, cell: (t) => t.setup || "Not set" },
+        { key: "setup", label: "Setup", value: (t) => t.setup || null, cell: (t) => setupName(t.setup) || "Not set" },
         { key: "tags", label: "Tags", priority: 3, sortable: false, cell: (t) => t.entry?.tags.join(", ") || "None" },
         { key: "notes", label: "Notes", priority: 3, sortable: false, cell: (t) => t.entry?.thesis || t.entry?.review ? "Written" : "Not yet" },
       ],
@@ -103,9 +104,9 @@ export async function mount(root, { arg, query }, ctx) {
         { key: "fees", label: "Fees", numeric: true, cell: (x) => num(x.fees) },
         { key: "fx", label: "CAD rate", numeric: true, priority: 3, cell: (x) => x.currency === "CAD" ? "1" : x.fx_to_cad ? `${num(x.fx_to_cad, 4)} (${x.fx_date})` : "Missing" }],
     });
-    const setup = input({ name: "setup", value: e.setup || t.setup, maxLength: 40, placeholder: "pullback, breakout" });
+    const setup = input({ name: "setup", value: setupName(e.setup || t.setup), maxLength: 40, placeholder: "Pullback, Breakout" });
     const tagsBox = input({ name: "tags", value: (e.tags ?? []).join(", "), placeholder: "Comma separated" });
-    const plan = select([{ value: "", label: "None" }, ...d.plans.map((p) => ({ value: p.id, label: `${p.setup || "Plan"} at ${cost(p.entry)}, stop ${cost(p.stop)}` }))], d.plan?.id ?? "", { name: "plan_id" });
+    const plan = select([{ value: "", label: "None" }, ...d.plans.map((p) => ({ value: p.id, label: `${setupName(p.setup) || "Plan"} at ${cost(p.entry)}, stop ${cost(p.stop)}` }))], d.plan?.id ?? "", { name: "plan_id" });
     const thesis = area("thesis", e.thesis), review = area("review", e.review);
     const status = el("p"); status.setAttribute("role", "status");
     const form = el("form", "", { className: "journal-form" });
@@ -113,13 +114,19 @@ export async function mount(root, { arg, query }, ctx) {
       field("Review: what happened and what I learned", review), field("Tags", tagsBox), button("Save entry", { variant: "primary", type: "submit" }), status);
     form.onsubmit = async (ev) => {
       ev.preventDefault();
+      const save = form.querySelector("[type=submit]"), typed = setup.value.trim();
+      if (save.disabled) return;
+      save.disabled = true;
+      const known = ["pullback", "breakout", "other"].includes(typed.toLowerCase());
       try {
-        await ctx.api(`/journal/${id}`, send("PUT", { plan_id: plan.value ? +plan.value : null, setup: setup.value, thesis: thesis.value,
+        await ctx.api(`/journal/${id}`, send("PUT", { plan_id: plan.value ? +plan.value : null, setup: known ? typed.toLowerCase() : typed, thesis: thesis.value,
           review: review.value, tags: tagsBox.value.split(",") }));
         await show(() => detail(id));
         const done = box.querySelector(".journal-form [role=status]"); if (done) say(done, "Saved.");
       } catch (err) { say(status, err.message, true); }
+      save.disabled = false;
     };
+    form.oninput = () => say(status, "");
     const shot = e.has_snapshot
       ? el("img", "", { src: `/api/journal/${id}/snapshot?at=${encodeURIComponent(e.updated_at)}`, alt: `Saved chart of ${t.symbol}`, className: "snapshot" })
       : emptyState("No chart snapshot yet. Open the chart and use Save chart snapshot to journal under My entries and exits.");
@@ -137,11 +144,11 @@ export async function mount(root, { arg, query }, ctx) {
     return statStrip([
       { label: "Closed trades", value: String(s.trades), sub: `${s.wins} won, ${s.losses} lost${s.breakeven ? `, ${s.breakeven} even` : ""}` },
       { label: "Win rate", value: s.win_rate == null ? "N/A" : `${num(s.win_rate, 0)}%` },
-      { label: "Average R (expectancy)", value: r(s.avg_r), sub: s.avg_r == null ? s.reasons.r : `over ${s.r_trades} ${s.r_trades === 1 ? "trade" : "trades"}` },
+      { label: "Average R (expectancy)", value: r(s.avg_r), sub: s.avg_r == null ? "no trade has an R yet" : `over ${s.r_trades} ${s.r_trades === 1 ? "trade" : "trades"}` },
       { label: "Average win / loss (R)", value: `${r(s.avg_win_r)} / ${r(s.avg_loss_r)}` },
       { label: "Average win", value: money(s.avg_win_cad) },
       { label: "Average loss", value: money(s.avg_loss_cad) },
-      { label: "Profit factor", value: s.profit_factor == null ? "N/A" : num(s.profit_factor, 2), sub: s.profit_factor == null ? s.reasons.profit_factor ?? s.reasons.cad : "gross wins / gross losses" },
+      { label: "Profit factor", value: s.profit_factor == null ? "N/A" : num(s.profit_factor, 2), sub: s.profit_factor == null ? s.reasons.profit_factor ?? "no CAD figures" : "gross wins / gross losses" },
       { label: "Realised P/L, closed trades", value: money(s.pnl_cad), sub: !s.open_realized_count ? null
         : s.open_realized_cad == null ? "Partial exits of open trades are not included"
           : `Not included: ${num(s.open_realized_cad)} CAD from partial exits of open trades` },
@@ -153,10 +160,10 @@ export async function mount(root, { arg, query }, ctx) {
     const d = await ctx.api("/journal/stats"), s = d.overall;
     if (!s.trades) return [emptyState("Statistics appear once a trade is closed.", { title: "No closed trades yet" })];
     const out = [
-      ...(s.small_sample ? [notice(`Only ${s.trades} closed trades. These figures can change a lot with a few more; do not judge a setup on them yet.`, { tone: "info" })] : []),
+      ...(s.small_sample ? [notice(`Only ${s.trades} closed ${s.trades === 1 ? "trade" : "trades"}. These figures can change a lot with a few more; do not judge a setup on them yet.`, { tone: "info" })] : []),
       ...["r", "cad"].filter((k) => s.reasons[k]).map((k) => notice(s.reasons[k])),
       figures(s),
-      ...(s.open_excluded ? [el("p", `${s.open_excluded} open trade(s) are not included.`, { className: "muted small" })] : []),
+      ...(s.open_excluded ? [el("p", `${s.open_excluded} open ${s.open_excluded === 1 ? "trade is" : "trades are"} not included.`, { className: "muted small" })] : []),
     ];
     if (s.curve.length > 1) {
       chart = lineChart([{ name: "Cumulative realised P/L (CAD)", data: s.curve, color: "--equity" }], { height: 220, label: "Cumulative realised profit and loss in CAD" });
@@ -164,7 +171,7 @@ export async function mount(root, { arg, query }, ctx) {
     }
     out.push(section("By setup", { sub: "n is the sample size" }, dataTable({
       label: "Statistics by setup", rows: d.by_setup, key: (x) => x.setup,
-      columns: [{ key: "setup", label: "Setup", cell: (x) => [el("b", x.setup), el("small", x.small_sample ? "small sample" : "")], value: (x) => x.setup },
+      columns: [{ key: "setup", label: "Setup", cell: (x) => [el("b", setupName(x.setup)), el("small", x.small_sample ? "small sample" : "")], value: (x) => x.setup },
         { key: "n", label: "n", numeric: true, priority: 1, value: (x) => x.trades, cell: (x) => String(x.trades) },
         { key: "win", label: "Win rate", numeric: true, value: (x) => x.win_rate, cell: (x) => x.win_rate == null ? "N/A" : `${num(x.win_rate, 0)}%` },
         { key: "r", label: "Avg R", numeric: true, value: (x) => x.avg_r, cell: (x) => r(x.avg_r) },
@@ -191,11 +198,16 @@ export async function mount(root, { arg, query }, ctx) {
       form.append(...prompts.map(([name, label]) => field(label, area(name, w[name]))), button("Save review", { variant: "primary", type: "submit" }), status);
       form.onsubmit = async (e) => {
         e.preventDefault();
+        const save = form.querySelector("[type=submit]");
+        if (save.disabled) return;
+        save.disabled = true;
         try {
           Object.assign(w, await ctx.api(`/reviews/${week}`, send("PUT", Object.fromEntries(new FormData(form)))));
           say(status, "Saved.");
         } catch (err) { say(status, err.message, true); }
+        save.disabled = false;
       };
+      form.oninput = () => say(status, "");
       holder.replaceChildren(
         statStrip([
           { label: "Trades closed", value: String(s.trades_closed), sub: `${s.wins} won, ${s.losses} lost` },
@@ -238,7 +250,11 @@ export async function mount(root, { arg, query }, ctx) {
       holder.replaceChildren(loading("Reading the file and checking tickers", 4));
       let p;
       try { p = await ctx.api("/import/preview", { ...send("POST", { ...body, mapping }), timeout: 120000 }); }
-      catch (e) { if (id === run && e.message) holder.replaceChildren(errorState(e.message, { onRetry: preview })); return; }
+      catch (e) {
+        if (id === run && e.message) holder.replaceChildren(e.status === 422  // the file itself is refused: retrying cannot help
+          ? notice(e.message, { tone: "error" }) : errorState(e.message, { onRetry: preview }));
+        return;
+      }
       if (id === run) draw(p);
     }
 
@@ -296,7 +312,7 @@ export async function mount(root, { arg, query }, ctx) {
         } catch (e) { status.replaceChildren(notice(e.message, { tone: "error" })); commit.disabled = false; }
       } });
       holder.replaceChildren(
-        el("p", `Read as: ${p.layout}. ${p.rows.length} data rows.`, { className: "muted small" }),
+        el("p", `Read as: ${p.layout}. ${p.rows.length} data ${p.rows.length === 1 ? "row" : "rows"}.`, { className: "muted small" }),
         ...(p.needs.includes("columns") ? [notice(`Choose the columns for: ${p.missing_columns.map((m) => names[m].toLowerCase()).join(", ")}.`)] : []),
         ...(p.needs.includes("date_format") ? [notice("The dates could be read two ways. Choose how they are written.")] : []),
         ...(p.needs.includes("default_currency") ? [notice("Some rows have no currency. Choose it so tickers can be matched.")] : []),

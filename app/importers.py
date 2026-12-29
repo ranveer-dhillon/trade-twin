@@ -14,6 +14,10 @@ from .symbols import normalize
 
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ROWS = 5000
+NOT_CSV = ("That is not a CSV file. If it is a spreadsheet, such as an .xlsx file, export it as CSV "
+           "and choose that file.")
+# The first bytes of files people pick by mistake: xlsx and zip, old xls, PDF, PNG, JPEG.
+_BINARY = (b"PK\x03\x04", b"\xd0\xcf\x11\xe0", b"%PDF-", b"\x89PNG", b"\xff\xd8\xff")
 
 # field: header names, after lower-casing and removing everything but letters and digits; first match wins
 ALIASES = {
@@ -43,6 +47,8 @@ def decode(text=None, data_base64=None) -> str:
             raise ValueError("No file was sent")
         if len(text.encode("utf-8", "replace")) > MAX_BYTES:
             raise ValueError("The file is larger than 2 MB")
+        if "\0" in text:
+            raise ValueError(NOT_CSV)
         return text.lstrip("\ufeff")
     if len(data_base64) > MAX_BYTES * 4 // 3 + 4:
         raise ValueError("The file is larger than 2 MB")
@@ -54,6 +60,8 @@ def decode(text=None, data_base64=None) -> str:
         raise ValueError("The file is larger than 2 MB")
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
         return raw.decode("utf-16", "replace")
+    if raw.startswith(_BINARY) or b"\0" in raw:  # text in these encodings has no NUL bytes
+        raise ValueError(NOT_CSV)
     try:
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError:

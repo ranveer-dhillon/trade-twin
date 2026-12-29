@@ -33,6 +33,12 @@ def _check(entry, stop, targets):
             raise HTTPException(422, "Each target must be above the entry")
 
 
+def _not_an_index(symbol):
+    if symbol.startswith("^"):
+        raise HTTPException(422, f"{symbol} is an index. It cannot be bought, so it cannot be planned. "
+                                 "Plan a stock or a fund that tracks it.")
+
+
 def router(ctx):
     api = APIRouter()
     stamp = lambda: ctx.now().isoformat(timespec="seconds")
@@ -41,7 +47,7 @@ def router(ctx):
         settings = ctx.settings()
         fx = plans_mod.rates(ctx.data, settings.account_currency, *[r["currency"] or "USD" for r in rows])
         return [r | plans_mod.sizing(r["entry"], r["stop"], r["targets"], r["shares"], r["currency"] or "USD",
-                                     settings, fx) for r in rows]
+                                     settings, fx, r["symbol"]) for r in rows]
 
     def one(plan_id):
         with ctx.db.connect() as con:
@@ -63,6 +69,7 @@ def router(ctx):
     def context(symbol: str, entry: float | None = Query(None, gt=0, allow_inf_nan=False)):
         """What helps while writing a plan: last price, calculated stop ideas, how long it may be held."""
         symbol = symbol_or_422(symbol)
+        _not_an_index(symbol)
         positions.check_symbol(ctx.data, symbol)
         out = {"symbol": symbol, "currency": plans_mod.currency_of(ctx, symbol), "last": None, "as_of": None,
                "status": None, "stops": [], "reason": None, "holding_sessions": ctx.settings().holding_sessions,
@@ -82,6 +89,7 @@ def router(ctx):
     def preview(symbol: str, entry: float = Query(allow_inf_nan=False), stop: float = Query(allow_inf_nan=False),
                 targets: str = "", shares: float | None = Query(None, gt=0, allow_inf_nan=False)):
         symbol = symbol_or_422(symbol)
+        _not_an_index(symbol)
         try:
             goals = sorted(float(t) for t in targets.split(",") if t.strip())
         except ValueError:
@@ -92,7 +100,8 @@ def router(ctx):
         positions.check_symbol(ctx.data, symbol)
         settings, currency = ctx.settings(), plans_mod.currency_of(ctx, symbol)
         fx = plans_mod.rates(ctx.data, settings.account_currency, currency)
-        return {"symbol": symbol, "targets": goals} | plans_mod.sizing(entry, stop, goals, shares, currency, settings, fx)
+        return {"symbol": symbol, "targets": goals} | plans_mod.sizing(entry, stop, goals, shares, currency, settings, fx,
+                                                                       symbol)
 
     def values(plan: Plan):
         symbol = symbol_or_422(plan.symbol)
@@ -103,6 +112,7 @@ def router(ctx):
 
     @api.post("/api/plans", status_code=201)
     def create(plan: Plan):
+        _not_an_index(symbol_or_422(plan.symbol))
         symbol, v = values(plan)
         currency = plans_mod.currency_of(ctx, symbol)
         with ctx.db.connect() as con:
@@ -116,6 +126,8 @@ def router(ctx):
     @api.put("/api/plans/{plan_id}")
     def update(plan_id: int, plan: Plan):
         old = one(plan_id)
+        if symbol_or_422(plan.symbol) != old["symbol"]:  # an index plan made earlier can still be cancelled
+            _not_an_index(symbol_or_422(plan.symbol))
         symbol, v = values(plan)
         currency = plans_mod.currency_of(ctx, symbol)
         with ctx.db.connect() as con:

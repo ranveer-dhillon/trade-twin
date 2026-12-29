@@ -288,6 +288,12 @@ def cell(value):
     return "" if value is None else value
 
 
+def rounded(value, digits):
+    """Without the float noise (280.72900000000027). Recorded prices and quantities keep six decimals, as
+    imported; money is given two, R three."""
+    return round(value, digits) if isinstance(value, float) else value
+
+
 def to_csv(header, rows):
     out = io.StringIO()
     writer = csv.writer(out)
@@ -302,14 +308,16 @@ def csv_export(con, what):
         rows = con.execute("SELECT * FROM executions ORDER BY date, id")
         return (("Date", "Symbol", "Action", "Quantity", "Price", "Commission", "Currency", "FX to CAD",
                  "FX date", "Note", "Plan id"),
-                [(r["date"], r["symbol"], "Buy" if r["side"] == "entry" else "Sell", r["shares"], r["price"],
-                  r["fees"], r["currency"], r["fx_to_cad"], r["fx_date"], r["note"], r["plan_id"]) for r in rows])
+                [(r["date"], r["symbol"], "Buy" if r["side"] == "entry" else "Sell", rounded(r["shares"], 6),
+                  rounded(r["price"], 6), rounded(r["fees"], 4), r["currency"], rounded(r["fx_to_cad"], 6),
+                  r["fx_date"], r["note"], r["plan_id"]) for r in rows])
     if what == "plans":
         rows = journal.plan_rows(con).values()
         return (("Id", "Symbol", "Setup", "Status", "Entry", "Stop", "Targets", "Shares", "Currency", "Notes",
                  "Created", "Updated"),
-                [(p["id"], p["symbol"], p["setup"], p["status"], p["entry"], p["stop"],
-                  " ".join(f"{t:g}" for t in p["targets"]), p["shares"], p["currency"], p["notes"],
+                [(p["id"], p["symbol"], p["setup"], p["status"], rounded(p["entry"], 4), rounded(p["stop"], 4),
+                  " ".join(f"{rounded(t, 4):.12g}" for t in p["targets"]), rounded(p["shares"], 6), p["currency"],
+                  p["notes"],
                   p["created_at"], p["updated_at"]) for p in rows])
     if what == "watchlists":
         rows = con.execute("SELECT w.name, i.symbol, i.note, i.added_at FROM watchlists w"
@@ -323,8 +331,9 @@ def csv_export(con, what):
     def notes(e):
         return (", ".join(e["tags"]), e["thesis"], e["review"])
 
-    rows = [(t["symbol"], t["opened"], t["closed"], t["currency"], t["shares_bought"], t["shares_sold"],
-             t.get("realized_pnl"), t.get("realized_pnl_cad"), t.get("r_multiple"), t["setup"],
+    rows = [(t["symbol"], t["opened"], t["closed"], t["currency"], rounded(t["shares_bought"], 6),
+             rounded(t["shares_sold"], 6), rounded(t.get("realized_pnl"), 2), rounded(t.get("realized_pnl_cad"), 2),
+             rounded(t.get("r_multiple"), 3), t["setup"],
              *(notes(t["entry"]) if t["entry"] else ("", "", ""))) for t in trades]
     # Notes whose trade was deleted are still the user's writing.
     rows += [(e["symbol"], "", "", "", "", "", "", "", "", e["setup"], *notes(e)) for e in loose]

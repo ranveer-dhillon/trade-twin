@@ -3,7 +3,7 @@ import { send } from "../core/api.js";
 import { el, link, loadStyle } from "../core/dom.js";
 import { num, price, priceDigits, when } from "../core/format.js";
 import { button, change, dataTable, dialog, emptyState, errorState, field, input, loading, notice, pageHeader, section, segmented, select, sheet, statStrip, statusBadge, toast } from "../core/ui.js";
-import { executionForm, splitWarnings } from "../panels/trades.js";
+import { executionForm, setupName, splitWarnings } from "../panels/trades.js";
 
 export const title = "Plans and risk";
 export const nav = "Plans";
@@ -37,10 +37,11 @@ export async function mount(root, { query }, ctx) {
   async function plansView() {
     const rows = await ctx.api("/plans");
     const table = dataTable({
-      label: "Trade plans", rows, key: (p) => p.id,
+      // The key also names the row's actions button, so it says which plan in words.
+      label: "Trade plans", rows, key: (p) => `${p.symbol} plan, entry ${cost(p.entry)}, stop ${cost(p.stop)}`,
       empty: "No trade plans yet. Use New plan to set an entry, a stop and targets before you buy.",
       columns: [
-        { key: "symbol", label: "Ticker", value: (p) => p.symbol, cell: (p) => [el("b", p.symbol), el("small", `${p.setup || "No setup"}, ${p.status}`)] },
+        { key: "symbol", label: "Ticker", value: (p) => p.symbol, cell: (p) => [el("b", p.symbol), el("small", `${setupName(p.setup) || "No setup"}, ${p.status}`)] },
         { key: "entry", label: "Entry", numeric: true, priority: 1, value: (p) => p.entry, cell: (p) => `${cost(p.entry)} ${p.currency ?? ""}` },
         { key: "stop", label: "Stop", numeric: true, value: (p) => p.stop, cell: (p) => cost(p.stop) },
         { key: "rr", label: "Reward:risk", numeric: true, value: (p) => p.reward_to_risk[0], cell: (p) => p.reward_to_risk.length ? p.reward_to_risk.map((r) => num(r, 1)).join(" / ") : "No target" },
@@ -59,7 +60,7 @@ export async function mount(root, { query }, ctx) {
     const warned = rows.filter((p) => p.warnings.length && p.status === "planned");
     return [
       ...(unset ? [settingsNotice("Account size is not set, so plans cannot be sized.")] : []),
-      ...warned.map((p) => notice(`${p.symbol}: ${p.warnings.join(" ")}`)),
+      ...warned.map((p) => notice(p.warnings.map((w) => w.startsWith(`${p.symbol} `) ? w : `${p.symbol}: ${w}`).join(" "))),
       table,
     ];
   }
@@ -95,16 +96,17 @@ export async function mount(root, { query }, ctx) {
     const targets = input({ name: "targets", inputMode: "decimal", value: (start.targets ?? []).join(", "), placeholder: "Comma separated" });
     const shares = num_("shares", start.shares, { min: 0.0001, placeholder: "Calculated" });
     const setup = select([{ value: "", label: "None" }, { value: "pullback", label: "Pullback" }, { value: "breakout", label: "Breakout" }, { value: "other", label: "Other" }], "", { name: "setup" });
-    if (start.setup && ![...setup.options].some((o) => o.value === start.setup)) setup.append(el("option", start.setup, { value: start.setup }));
+    if (start.setup && ![...setup.options].some((o) => o.value === start.setup)) setup.append(el("option", setupName(start.setup), { value: start.setup }));
     setup.value = start.setup ?? "";
-    const status = select(["planned", "open", "closed", "cancelled"].map((s) => ({ value: s, label: s })), start.status ?? "planned", { name: "status" });
+    const status = select(["planned", "open", "closed", "cancelled"].map((s) => ({ value: s, label: setupName(s) })), start.status ?? "planned", { name: "status" });
     const notes = el("textarea", "", { name: "notes", maxLength: 4000 });
     notes.value = start.notes ?? "";
     const stops = el("div"), result = el("div"), earnings = el("div"), message = el("div");
+    const save = button(plan ? "Save plan" : "Create plan", { variant: "primary", type: "submit" });
     form.append(field("Ticker", symbol), field("Setup", setup), field("Entry price", entry), field("Stop price", stop), stops,
       field("Targets", targets), field("Shares", shares, { hint: "Leave blank to use the size from your risk setting." }),
       ...(plan ? [field("Status", status)] : []), field("Notes", notes), earnings, result, message,
-      button(plan ? "Save plan" : "Create plan", { variant: "primary", type: "submit" }));
+      save);
 
     let timer, seq = 0, contextFor = "";
     const targetList = () => targets.value.split(/[,; ]+/).filter(Boolean);
@@ -117,7 +119,7 @@ export async function mount(root, { query }, ctx) {
         contextFor = key;
         ctx.api(`/plans/context?symbol=${encodeURIComponent(sym)}${+entry.value > 0 ? `&entry=${+entry.value}` : ""}`)
           .then((c) => { if (contextFor === key) showContext(c); })
-          .catch((e) => { if (e.message) stops.replaceChildren(notice(e.message, { tone: "error" })); });
+          .catch((e) => { if (e.message && contextFor === key) stops.replaceChildren(notice(e.message, { tone: "error" })); });
       }
       if (!(+entry.value > 0 && +stop.value > 0)) { result.replaceChildren(el("p", "Enter an entry and a stop to see reward to risk and size.", { className: "muted small" })); return; }
       const q = new URLSearchParams({ symbol: sym, entry: entry.value, stop: stop.value, targets: targetList().join(",") });
@@ -125,7 +127,10 @@ export async function mount(root, { query }, ctx) {
       try {
         const s = await ctx.api(`/plans/preview?${q}`);
         if (id === seq) showSizing(s);
-      } catch (e) { if (id === seq && e.message) result.replaceChildren(notice(e.message, { tone: "error" })); }
+      } catch (e) {
+        // A refused ticker is already explained above; do not say it twice.
+        if (id === seq && e.message) result.replaceChildren(...(stops.textContent === e.message ? [] : [notice(e.message, { tone: "error" })]));
+      }
     }
 
     function showContext(c) {
@@ -161,19 +166,21 @@ export async function mount(root, { query }, ctx) {
         ...(s.fx_rate ? [el("p", `1 ${s.fx_currency} = ${num(s.fx_rate, 4)} CAD, Bank of Canada ${s.fx_date}. Fees are not included.`, { className: "muted small" })] : [el("p", "Fees are not included.", { className: "muted small" })]));
     }
 
-    form.oninput = () => { clearTimeout(timer); timer = setTimeout(preview, 300); };
+    form.oninput = () => { message.replaceChildren(); clearTimeout(timer); timer = setTimeout(preview, 300); };
     form.onsubmit = async (e) => {
       e.preventDefault();
+      if (save.disabled) return;
       message.replaceChildren();
       const goals = targetList().map(Number);
-      if (goals.some((g) => !Number.isFinite(g))) return message.replaceChildren(notice("Targets must be numbers separated by commas.", { tone: "error" }));
+      if (goals.some((g) => !Number.isFinite(g))) return result.replaceChildren(notice("Targets must be numbers separated by commas.", { tone: "error" }));  // where the preview says it too
       const body = { symbol: symbol.value, setup: setup.value, entry: +entry.value, stop: +stop.value, targets: goals,
         shares: shares.value ? +shares.value : null, status: status.value, notes: notes.value };
+      save.disabled = true;  // stays so after success: a second press must not make a second plan
       try {
         await ctx.api(plan ? `/plans/${plan.id}` : "/plans", send(plan ? "PUT" : "POST", body));
         panel.close(); toast("Plan saved.");
         view = "plans"; tabs.set(view); await load();
-      } catch (err) { message.replaceChildren(notice(err.message, { tone: "error" })); }
+      } catch (err) { save.disabled = false; message.replaceChildren(notice(err.message, { tone: "error" })); }
     };
     panel = sheet({ title: plan ? `Edit ${plan.symbol} plan` : "New trade plan", body: form, onClose: () => clearTimeout(timer) });
     preview();

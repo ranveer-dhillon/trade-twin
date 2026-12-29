@@ -9,6 +9,8 @@ export const slot = "side";
 export const styles = true;
 
 const today = () => new Date().toLocaleDateString("en-CA");  // YYYY-MM-DD in this device's zone
+// Built-in setup names are stored in lower case and shown capitalised.
+export const setupName = (s) => s ? s[0].toUpperCase() + s.slice(1) : "";
 export const money = (v, currency) => v == null ? "N/A" : `${num(v)} ${currency}`;
 
 /* A form that records one execution the user made with their broker. onSaved runs after a save.
@@ -28,9 +30,13 @@ export function executionForm(ctx, onSaved) {
     field("Plan", plan),
     button("Record", { type: "submit" }), msg);
   let symbol = null;
+  // A result line must not stand beside a field that has since changed or been refused.
+  form.oninput = () => say(msg, "");
+  form.addEventListener("invalid", () => say(msg, ""), true);
   form.onsubmit = async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(form)), submit = form.querySelector("[type=submit]");
+    if (submit.disabled) return;
     submit.disabled = true;
     try {
       await ctx.api("/executions", send("POST", { symbol, side: f.side, date: f.date, price: +f.price,
@@ -48,7 +54,7 @@ export function executionForm(ctx, onSaved) {
     if (values.plans) {
       const chosen = values.planId ?? plan.value;
       plan.replaceChildren(el("option", "None", { value: "" }),
-        ...values.plans.map((p) => el("option", `${p.setup || "Plan"} at ${num(p.entry, priceDigits(p.entry))}, stop ${num(p.stop, priceDigits(p.stop))}`, { value: p.id })));
+        ...values.plans.map((p) => el("option", `${setupName(p.setup) || "Plan"} at ${num(p.entry, priceDigits(p.entry))}, stop ${num(p.stop, priceDigits(p.stop))}`, { value: p.id })));
       plan.value = [...plan.options].some((o) => o.value === String(chosen)) ? String(chosen) : "";
     }
     for (const name of ["side", "price", "shares"]) if (values[name] != null) form.elements[name].value = values[name];
@@ -79,7 +85,7 @@ export function splitWarnings(ctx, issues, onDone) {
       box.append(notice(`${symbol} split ${ratios}. These records appear to be in the old share units, so profit, risk and chart markers for ${symbol} are wrong until you decide.`), lines, actions);
       actions.append(
         button(`Adjust ${split.length === 1 ? "this entry" : `these ${split.length} entries`}`, { onClick: async () => {
-          if (await confirmDialog(`Restate ${split.length} ${symbol} record(s) and their linked plans in post-split units. ${split.map(describe).join("; ")}.${unclear ? " Check the unconfirmed ones against your broker first." : ""}`, { label: "Adjust", title: "Adjust for split" })) await post("apply", split.map((i) => i.execution_id));
+          if (await confirmDialog(`Restate ${split.length} ${symbol} ${split.length === 1 ? "record" : "records"} and their linked plans in post-split units. ${split.map(describe).join("; ")}.${unclear ? " Check the unconfirmed ones against your broker first." : ""}`, { label: "Adjust", title: "Adjust for split" })) await post("apply", split.map((i) => i.execution_id));
         } }),
         button("Already correct", { variant: "quiet", onClick: () => post("dismiss", split.map((i) => i.execution_id)) }));
     }
@@ -137,7 +143,10 @@ export function create(box, { ctx, reload, snapshot }) {
     journalRow.replaceChildren();
     if (trade) {
       const done = el("p", ""); done.setAttribute("role", "status");
-      journalRow.append(button("Save chart snapshot to journal", { onClick: async () => {
+      journalRow.append(button("Save chart snapshot to journal", { onClick: async (event) => {
+        const save = event.currentTarget;
+        if (save.disabled) return;
+        save.disabled = true;
         say(done, "Saving");
         try {
           const blob = await snapshot();
@@ -145,6 +154,7 @@ export function create(box, { ctx, reload, snapshot }) {
           await ctx.api(`/journal/${trade.id}/snapshot`, { method: "PUT", body: blob, headers: { "Content-Type": "image/png" } });
           say(done, "Snapshot saved.");
         } catch (e) { say(done, e.message, true); }
+        finally { save.disabled = false; }
       } }), link("Open journal entry", ctx.href("journal", String(trade.id))), done);
       journalRow.querySelector("a").className = "more";
     }

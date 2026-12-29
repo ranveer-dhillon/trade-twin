@@ -46,7 +46,7 @@ export function start({ api, bus, navigate, pages }) {
   async function checkAlerts() {
     try {
       const r = await api("/alerts/check", { method: "POST", timeout: 120000 });
-      toast(`Checked ${r.checked} alerts. ${r.fired} fired.`);
+      toast(`Checked ${r.checked} ${r.checked === 1 ? "alert" : "alerts"}. ${r.fired} fired.`);
       bus.emit("alerts:changed");
     } catch (e) { toast(e.message, { tone: "error" }); }
   }
@@ -62,7 +62,7 @@ export function start({ api, bus, navigate, pages }) {
 
   const forTicker = (s) => [
     pages.has("alerts") && { label: `Set an alert for ${s}`, glyph: "bell", run: () => navigate("alerts", null, { new: s }) },
-    pages.has("plans") && { label: `Plan a trade in ${s}`, glyph: "plan", run: () => navigate("plans", null, { new: s }) },
+    pages.has("plans") && !s.startsWith("^") && { label: `Plan a trade in ${s}`, glyph: "plan", run: () => navigate("plans", null, { new: s }) },
     { label: `Add ${s} to the watchlist`, glyph: "star", run: () => watch(s) },
     pages.has("research") && { label: `Research ${s}`, glyph: "search", run: () => navigate("research", s) },
   ].filter(Boolean);

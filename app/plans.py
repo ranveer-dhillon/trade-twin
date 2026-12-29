@@ -44,7 +44,14 @@ def reward_to_risk(entry, stop, targets):
     return [round((t - entry) / (entry - stop), 4) for t in targets]
 
 
-def sizing(entry, stop, targets, shares, currency, settings, fx):
+def concentration_warning(symbol, value, size):
+    """value and size in the account currency. One rule for the plan form and the heat page."""
+    if size and value is not None and 100 * value / size > MAX_POSITION_PCT:
+        return f"{symbol} is {100 * value / size:.0f}% of the account."
+    return None
+
+
+def sizing(entry, stop, targets, shares, currency, settings, fx, symbol=None):
     """fx: rates() result covering the listing and account currencies. shares: the user's own number, or None.
     Whole shares, rounded down, so the risk budget is never exceeded."""
     account, size = settings.account_currency, settings.account_size
@@ -95,6 +102,9 @@ def sizing(entry, stop, targets, shares, currency, settings, fx):
                 out["warnings"].append("This position costs more than the account.")
             if out["risk_account"] > out["risk_budget_account"] + 1e-6:
                 out["warnings"].append(f"This risks more than your {settings.risk_per_trade_pct:g}% limit.")
+            large = symbol and concentration_warning(symbol, out["value_account"], size)
+            if large:
+                out["warnings"].append(large)
     return out
 
 
@@ -135,14 +145,15 @@ def price_info(data, symbol):
             "name": meta["name"], "currency": meta["currency"]}
 
 
-def split_flags(db, data, today, symbols):
-    """Tickers with a stock split the recorded trades do not reflect yet, so their cost and stop are in old
-    units: the same test as the Plans page. today: 'YYYY-MM-DD'. Reads cached data only."""
-    with db.connect() as con:
-        known, done = splits.cached(con, symbols), splits.handled(con)
-        rows = {s: [dict(r) for r in con.execute("SELECT * FROM executions WHERE symbol=?", (s,))] for s in known}
-    flagged = set()
-    for symbol, found in known.items():
+def split_issues(con, data, today, symbols):
+    """Recorded trades that need a look after a stock split (splits.review), judged on cached data only.
+    today: 'YYYY-MM-DD'."""
+    known, done = splits.cached(con, symbols), splits.handled(con)
+    out = []
+    for symbol in symbols:
+        rows = [dict(r) for r in con.execute("SELECT * FROM executions WHERE symbol=?", (symbol,))]
+        if not rows:
+            continue
         bars, meta = data.cached(symbol) or (None, None)
 
         def day_range(day, bars=bars):
@@ -151,10 +162,16 @@ def split_flags(db, data, today, symbols):
                 return None
             return float(upto.low.iloc[-1]), float(upto.high.iloc[-1])
 
-        issues = splits.review(rows[symbol], found, day_range, meta and meta["fetched_at"][:10], today, done)
-        if any(i["status"] != "far_price" for i in issues):
-            flagged.add(symbol)
-    return flagged
+        out += splits.review(rows, known.get(symbol, []), day_range, meta and meta["fetched_at"][:10], today, done)
+    return out
+
+
+def split_flags(db, data, today, symbols):
+    """Tickers with a stock split the recorded trades do not reflect yet, so their cost and stop are in old
+    units."""
+    with db.connect() as con:
+        issues = split_issues(con, data, today, list(splits.cached(con, symbols)))  # no split, no flag
+    return {i["symbol"] for i in issues if i["status"] != "far_price"}
 
 
 def heat(open_positions, plans, prices, fx, settings, split_flags=frozenset()):
@@ -228,9 +245,7 @@ def heat(open_positions, plans, prices, fx, settings, split_flags=frozenset()):
     warnings = []
     if unknown:
         warnings.append(f"Risk is unknown for {', '.join(unknown)}. The total leaves it out, so real risk is higher.")
-    if size:
-        warnings += [f"{r['symbol']} is {100 * r['value_account'] / size:.0f}% of the account." for r in rows
-                     if r["value_account"] is not None and 100 * r["value_account"] / size > MAX_POSITION_PCT]
+    warnings += [w for r in rows if (w := concentration_warning(r["symbol"], r["value_account"], size))]
     if len(values) > 1:
         warnings += [f"{s['pct_of_invested']:.0f}% of the money invested is in {s['sector']}." for s in sector_rows
                      if s["pct_of_invested"] > MAX_SECTOR_PCT and s["sector"] != "Unclassified"]

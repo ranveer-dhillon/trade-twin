@@ -73,8 +73,11 @@ export async function mount(root, { query }, ctx) {
   const controls = el("div", "", { className: "toolbar" });
   controls.append(field("Ticker", symbol), suggestions, field("Condition", kind), opField, periodField, valueField, repeat, add);
   form.append(controls, message);
+  form.oninput = () => say(message, "");
+  form.addEventListener("invalid", () => say(message, ""), true);
   form.onsubmit = async (e) => {
     e.preventDefault();
+    if (add.disabled) return;
     const k = kind.value, number = Number(value.value);
     const condition = k === "price" ? { op: op.value, price: number }
       : k === "rsi" ? { metric: "rsi", op: op.value, level: number }
@@ -100,7 +103,7 @@ export async function mount(root, { query }, ctx) {
     catch (e) { toast(e.message, { tone: "error" }); }
   }
   const alerts = dataTable({
-    label: "Alerts", key: (a) => a.id, href: (a) => ctx.href("chart", a.symbol),
+    label: "Alerts", key: (a) => `${a.symbol} alert: ${a.description}`,  // also names the actions button href: (a) => ctx.href("chart", a.symbol),
     empty: "No alerts yet. Add one above to be told when a price or setup is reached.",
     columns: [
       { key: "symbol", label: "Ticker", cell: (a) => [el("b", a.symbol), el("small", a.name ?? "")], value: (a) => a.symbol },
@@ -135,7 +138,7 @@ export async function mount(root, { query }, ctx) {
     checkNow.disabled = true;
     try {
       const r = await ctx.api("/alerts/check", { method: "POST", timeout: 120000 });
-      toast(`Checked ${r.checked} alerts. ${r.fired} fired.`);
+      toast(`Checked ${r.checked} ${r.checked === 1 ? "alert" : "alerts"}. ${r.fired} fired.`);
       await load();
       ctx.bus.emit("alerts:changed");
     } catch (e) { toast(e.message, { tone: "error" }); }

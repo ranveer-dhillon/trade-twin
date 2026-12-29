@@ -206,3 +206,8 @@ Newest milestone last. Terms were checked 2026-12-29.
   waits in cash. Runs saved earlier keep their old figure.
 - Average entry includes entry fees. Average exit is before fees.
 - A position with an unreviewed share split shows no gain, stop or target claims.
+
+## After QA (2026-12-29)
+- CSV exports round computed money to 2 and R to 3 decimals. Recorded prices and quantities keep 6, so importing an export
+  again still recognises the same trades.
+- An index cannot be planned. The warning for a position over 25% of the account is one rule for plans and heat.

@@ -121,9 +121,13 @@ def stats(trades):
         reasons["all"] = "No closed trades yet"
     else:
         if len(rs) < n:
-            reasons["r"] = f"{n - len(rs)} of {n} trades have no R: link a plan with a stop below the entry price"
+            without = n - len(rs)
+            reasons["r"] = (f"{without} of {n} {'trade' if n == 1 else 'trades'} {'has' if without == 1 else 'have'}"
+                            " no R: link a plan with a stop below the entry price")
         if len(cad) < n:
-            reasons["cad"] = f"{n - len(cad)} of {n} trades are left out of CAD figures: an exchange rate is missing"
+            left = n - len(cad)
+            reasons["cad"] = (f"{left} of {n} {'trade' if n == 1 else 'trades'} {'is' if left == 1 else 'are'}"
+                              " left out of CAD figures: an exchange rate is missing")
         if cad and not gross_loss:
             reasons["profit_factor"] = "No losing trades yet, so the ratio has no value"
     return {
@@ -145,9 +149,10 @@ def stats(trades):
 
 def stats_by_setup(trades):
     groups = {}
-    for t in trades:
-        groups.setdefault(t["setup"] or "Not set", []).append(t)
-    return [{"setup": name, **stats(group)} for name, group in sorted(groups.items())
+    for t in trades:  # "Pullback" typed in the journal is the plan's "pullback"
+        setup = t["setup"] or "Not set"
+        groups.setdefault(setup.casefold(), (setup, []))[1].append(t)
+    return [{"setup": name, **stats(group)} for _, (name, group) in sorted(groups.items())
             if any(t["closed"] is not None for t in group)]
 
 
@@ -168,7 +173,9 @@ def week(trades, monday: date):
     cad = [x["pnl_cad"] for x in exits if x["pnl_cad"] is not None]
     pnl_reason = "Nothing sold this week" if not exits else None
     if len(cad) < len(exits):
-        pnl_reason = f"{len(exits) - len(cad)} of {len(exits)} exits are left out: an exchange rate is missing"
+        left = len(exits) - len(cad)
+        pnl_reason = (f"{left} of {len(exits)} {'exit' if len(exits) == 1 else 'exits'} {'is' if left == 1 else 'are'}"
+                      " left out: an exchange rate is missing")
     return {"week_start": start, "week_end": end, "closed": closed, "opened": opened,
             "partial_exits": sorted((x for x in exits if x["partial"]), key=lambda x: (x["date"], x["symbol"])),
             "stats": {"trades_closed": s["trades"], "wins": s["wins"], "losses": s["losses"],

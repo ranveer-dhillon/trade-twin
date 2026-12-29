@@ -15,20 +15,20 @@ export function start({ bus, navigate, pages }) {
   let waiting = 0;
 
   function help() {
-    const row = (keys, what) => {
+    const row = (keys, what, join = " then ") => {
       const dt = el("dt");
-      keys.forEach((k, i) => dt.append(i ? " then " : "", el("kbd", k)));
+      keys.forEach((k, i) => dt.append(i ? join : "", el("kbd", k)));
       return [dt, el("dd", what)];
     };
     const list = (title, rows) => {
       const dl = el("dl", "", { className: "keys" });
-      dl.append(...rows.flatMap(([keys, what]) => row(keys, what)));
+      dl.append(...rows.flatMap((entry) => row(...entry)));
       return [el("h3", title), dl];
     };
     dialog({ title: "Keyboard shortcuts", body: [
       ...list("Anywhere", [[["Ctrl or ⌘ + K"], "Search and commands"], [["/"], "Search and commands"], [["?"], "This list"],
         ...go.map(([key, , label]) => [["g", key], label])]),
-      ...list("Chart, when the chart has focus", [[["←", "→"], "Move back or forward"], [["+", "−"], "Zoom"], [["Home"], "Reset"]]),
+      ...list("Chart, when the chart has focus", [[["←", "→"], "Move back or forward", " or "], [["+", "−"], "Zoom", " or "], [["Home"], "Reset"]]),
       ...list("Replay", [[["→"], "Next bar"], [["Space"], "Play or pause"]]),
     ] });
   }

@@ -2,14 +2,16 @@
 import csv
 import io
 import sqlite3
-from datetime import date
+import time
+from datetime import date, timedelta
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from app import alerts, backup, market_clock as clock, signals
+from app import alerts, backup, market_clock as clock, scanner, signals
 from app.db import MIGRATIONS
+from app.providers import reference
 from app.providers.base import ProviderError
 from app.routes import search
 from tests.test_m1 import Env, Fake, make_bars, no_wait, utc  # noqa: F401
@@ -556,10 +558,25 @@ def test_odd_input_and_other_websites_are_refused(tmp_path):
         assert e.http.get("/api/settings", headers={"Sec-Fetch-Site": site}).status_code == status
 
 
+def wait_for_backtest(e, response):
+    job, deadline = response.json(), time.monotonic() + 30  # a quick run answers with the result itself
+    while job.get("running") and time.monotonic() < deadline:
+        time.sleep(0.05)
+        job = e.http.get("/api/backtests/job").json()
+    assert "id" in job or (job.get("run_id") and not job.get("error")), job
+
+
+# Every key the app stores in kv_cache through DataService.reference.
+CACHED = ("splits:MSFT", "search:MIC", "statements:AAPL", "estimates:AAPL", "earnings:AAPL", "news:AAPL", "boc_rates",
+          "boc_rates_policy", "sec_tickers", "sec_cik_list", "sec_names", "sec_index:320193", "sec_annual:320193",
+          "cik:full:AAPL", "annual_yahoo:AAPL")
+
+
 @pytest.mark.parametrize("query", ["", "?prices=false"])
-def test_a_backup_of_every_kind_of_record_restores(tmp_path, query):
-    """Fill each table the user can write to through the app, so a stricter check cannot refuse our own backups."""
-    e = setup_env(tmp_path / "data", frame([100] * 40))
+def test_a_backup_of_every_kind_of_record_restores(tmp_path, query, monkeypatch):
+    """Fill each table the app writes to, through the app, so a stricter check cannot refuse our own backups."""
+    monkeypatch.setattr(reference, "boc_history", lambda c, start, end: {start: 1.4, end: 1.4})
+    e = setup_env(tmp_path / "data", frame([100] * 320))
     seed(e)
     first = e.http.get("/api/executions").json()[0]["id"]
     ok = lambda r: r.status_code < 300 or pytest.fail(r.text)
@@ -571,11 +588,57 @@ def test_a_backup_of_every_kind_of_record_restores(tmp_path, query):
     ok(e.http.post("/api/filters", json={"name": "Mine", "query": {"lists": ["sp500"]}}))
     ok(e.http.put("/api/ui/compare", json={"value": [1, None]}))
     ok(e.http.put("/api/settings", json={"account_size": 50000}))
+    ok(e.http.post("/api/import", json={"csv": "Date,Action,Symbol,Quantity,Price,Currency\n"
+                                               "2026-12-01,Buy,MSFT,3,100.125,USD\n"}))
+    wait_for_backtest(e, e.http.post("/api/backtests", json={"symbols": ["AAPL"], "setups": ["pullback"]}))
+    extend(e, 120, "2026-12-29")  # the price alert fires, leaving a history row
+    assert check(e)["fired"] == 1
+    data = e.http.app.state.ctx.data
+    for key in CACHED:
+        value = [{"date": "2026-12-28", "ratio": 2.0}] if key == "splits:MSFT" else {"n": [1.5, None, "x"]}
+        data.reference(key, "test", lambda value=value: value, timedelta(hours=1))
+    scanner.facts(data, e.http.app.state.ctx.db, ["AAPL"])
+    assert [i["symbol"] for i in e.http.get("/api/splits").json()["issues"]] == ["MSFT"]  # a split still to decide
     path = download(e, tmp_path, "all.db", query)
     empty = [t for t in ("watchlist_items", "ui_state", "price_levels", "saved_filters", "trade_plans", "executions",
-                         "journal_entries", "weekly_reviews", "alerts", "settings") if not count(path, t)]
+                         "journal_entries", "weekly_reviews", "alerts", "alert_events", "backtest_runs", "settings",
+                         "kv_cache") if not count(path, t)]
     assert not empty
+    if not query:  # a data-only copy keeps the backtest tally and none of the downloads
+        assert count(path, "kv_cache") > len(CACHED) and count(path, "bars") and count(path, "fx_rates")
     assert e.http.delete(f"/api/executions/{first}").status_code == 204
     r = upload(e, path.read_bytes())
     assert r.status_code == 200, r.text
     assert e.http.get(f"/api/journal/{first}/snapshot").content == png
+
+
+def test_a_database_from_the_first_version_restores(tmp_path):
+    e = setup_env(tmp_path / "data", frame([100] * 40))
+    old = tmp_path / "v1.db"
+    with sqlite3.connect(old) as con:
+        MIGRATIONS[0](con)
+        con.execute("PRAGMA user_version=1")
+        con.execute("INSERT INTO bars VALUES ('AAPL','2026-12-24',100,101,99,100,100,1000000)")
+        con.execute("INSERT INTO series_meta VALUES ('AAPL','yfinance','2026-12-24T22:00:00+00:00','Apple','USD','NMS',"
+                    "'EQUITY',NULL)")
+        con.execute("INSERT INTO watchlist VALUES ('AAPL','2026-12-24T22:00:00+00:00','')")
+        con.execute("INSERT INTO executions (symbol,date,side,price,shares,note) VALUES ('AAPL','2026-12-24','entry',100,5,'')")
+        con.execute("INSERT INTO kv_cache VALUES ('splits:AAPL','[]','yahoo_splits','2026-12-24T22:00:00+00:00')")
+    r = upload(e, old.read_bytes())
+    assert r.status_code == 200, r.text
+    assert e.http.get("/api/executions").json()[0]["currency"] == "USD"
+
+
+def test_exported_numbers_have_no_float_noise(tmp_path):
+    e = setup_env(tmp_path / "data", frame([100] * 40))
+    p = e.http.post("/api/plans", json={"symbol": "AAPL", "entry": 0.1 + 0.2 + 100, "stop": 95, "targets": [1234.5678]})
+    assert p.status_code == 201, p.text
+    for side, day, at in (("entry", "2026-12-23", 100.1), ("exit", "2026-12-24", 128.1729)):
+        assert e.http.post("/api/executions", json={"symbol": "AAPL", "date": day, "side": side, "price": at,
+                                                    "shares": 10, "plan_id": p.json()["id"]}).status_code == 201
+    read = lambda what: list(csv.DictReader(io.StringIO(e.http.get(f"/api/export/{what}.csv").text.lstrip("\ufeff"))))
+    # (128.1729 - 100.1) x 10 = 280.729; R = 280.729 / ((100.1 - 95) x 10) = 5.5045...
+    trade = read("journal")[0]
+    assert (trade["P/L"], trade["R"]) == ("280.73", "5.504")
+    assert [(r["Entry"], r["Targets"]) for r in read("plans")] == [("100.3", "1234.5678")]
+    assert read("executions")[1]["Price"] == "128.1729"

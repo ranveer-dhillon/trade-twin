@@ -43,7 +43,8 @@ def router(ctx):
     def listing():
         trades, saved = load()
         weeks = {journal.monday_of(ctx.now().date())} | {date.fromisoformat(w) for w in saved} | \
-            {journal.monday_of(date.fromisoformat(x["date"])) for t in trades for x in t["exits"]}
+            {journal.monday_of(date.fromisoformat(day)) for t in trades
+             for day in (t["opened"], *(x["date"] for x in t["exits"]))}
         return [view(trades, saved, w) for w in sorted(weeks, reverse=True)[:104]]
 
     @api.get("/api/reviews/{week}")

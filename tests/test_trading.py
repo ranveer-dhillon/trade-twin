@@ -260,6 +260,12 @@ def test_split_warns_then_adjusts_only_on_request(env, monkeypatch):
     first = trade(env, "AAPL", "2026-12-01", "entry", 400, 10, plan_id=p["id"])
     assert env.http.post("/api/executions", json={"symbol": "AAPL", "date": "2026-12-20", "side": "exit",
                                                   "price": 100, "shares": 40}).status_code == 422
+    env.http.post("/api/splits/check")
+    over = env.http.post("/api/executions", json={"symbol": "AAPL", "date": "2026-12-20", "side": "exit",
+                                                  "price": 100, "shares": 40}).json()["detail"]
+    assert "(Plans, Open positions and heat)" in over
+    ctx = env.http.app.state.ctx
+    assert plans.split_flags(ctx.db, ctx.data, ctx.now().date().isoformat(), ["AAPL", "RY.TO"]) == {"AAPL"}
     issues = env.http.post("/api/splits/check").json()["issues"]
     assert issues[0]["status"] == "as_traded" and issues[0]["new_shares"] == 40
     heat = env.http.get("/api/heat").json()
@@ -411,3 +417,52 @@ def test_import_helpers():
         importers.decode("x" * (importers.MAX_BYTES + 1))
     with pytest.raises(ValueError):
         importers.decode(data_base64="!!!")
+
+
+def test_one_large_position_is_warned_alike_on_the_plan_and_heat(env):
+    size(env)
+    env.http.get("/api/chart/RY.TO")
+    q = {"symbol": "RY.TO", "entry": 100, "stop": 99, "shares": 150}  # 15,000 of 50,000 CAD: 30%
+    said = "RY.TO is 30% of the account."
+    assert said in env.http.get("/api/plans/preview", params=q).json()["warnings"]
+    # 125 shares is exactly 25%, which is not over
+    assert env.http.get("/api/plans/preview", params=q | {"shares": 125}).json()["warnings"] == []
+    p = plan(env, "RY.TO", 100, 99, shares=150)
+    assert said in p["warnings"]
+    trade(env, "RY.TO", "2026-12-01", "entry", 100, 150, plan_id=p["id"])
+    assert said in env.http.get("/api/heat").json()["warnings"]
+
+
+def test_an_index_cannot_be_planned(env):
+    for r in (env.http.get("/api/plans/context?symbol=^GSPC"),
+              env.http.get("/api/plans/preview?symbol=^gspc&entry=10&stop=9"),
+              env.http.post("/api/plans", json={"symbol": "^GSPC", "entry": 10, "stop": 9})):
+        assert r.status_code == 422 and "is an index" in r.json()["detail"], r.text
+    p = plan(env, "AAPL", 100, 95)
+    r = env.http.put(f"/api/plans/{p['id']}", json={"symbol": "^GSPC", "entry": 100, "stop": 95})
+    assert r.status_code == 422
+
+
+def test_weekly_review_lists_a_week_with_only_an_entry(env):
+    trade(env, "AAPL", "2026-12-01", "entry", 100, 5)
+    week = next(w for w in env.http.get("/api/reviews").json() if w["week_start"] == "2026-11-30")
+    assert [t["symbol"] for t in week["opened"]] == ["AAPL"] and week["closed"] == []
+
+
+def test_counts_of_one_read_as_one():
+    one = journal.stats([closed(1, 10, None, "2026-12-01")])
+    assert one["reasons"]["r"].startswith("1 of 1 trade has no R")
+    both = journal.stats([closed(1, 10, None, "2026-12-01"), closed(2, -5, None, "2026-12-02")])
+    assert both["reasons"]["r"].startswith("2 of 2 trades have no R")
+    mixed = [closed(1, 10, 1, "2026-12-01", "pullback"), closed(2, 10, 1, "2026-12-02", "Pullback")]
+    assert [(s["setup"], s["trades"]) for s in journal.stats_by_setup(mixed)] == [("pullback", 2)]
+
+
+@pytest.mark.parametrize("data", [b"PK\x03\x04\x14\x00\x06\x00[Content_Types].xml", b"\x89PNG\r\n\x1a\n\x00\x00",
+                                  b"%PDF-1.7 text", b"Date,Symbol\x00,Price\n"])
+def test_import_refuses_a_file_that_is_not_text(env, data):
+    r = env.http.post("/api/import/preview", json={"csv_base64": base64.b64encode(data).decode()})
+    assert r.status_code == 422 and "export it as CSV" in r.json()["detail"], r.text
+    # UTF-16 text has NUL bytes too and is still read
+    text = "Date,Action,Symbol,Quantity,Price,Currency\n2026-12-01,Buy,AAPL,1,100,USD\n".encode("utf-16")
+    assert importing(env, text, commit=False)["counts"]["new"] == 1
