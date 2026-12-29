@@ -26,6 +26,11 @@ For whoever picks this up next. Decisions are in `DECISIONS.md`, contracts in `d
 ## Earlier work
 Milestones 1 (data and charts) and 2 (watchlist, fundamentals, screener) and a home page are built and tested.
 
+## Findings to keep
+- Backtests with more signals than slots depend heavily on which signals are picked. Checked 2026-12-29 by shuffling the
+  order 30 times (2022-11 to 2026-12, default settings, total return): S&P pullback 168% by rule, 7% typical, range -29% to
+  81%, buy and hold 120%. None of the four default runs beats buy and hold on its typical result. The setups are unproven.
+
 ## For the QA and fix pass
 - Chart: entry and exit labels overlap when trades are close together.
 - Chart on a phone: about half the screen is controls before the chart starts.
